@@ -323,7 +323,13 @@ def fit_tenths(X_train, X_test, y_train, y_test) -> dict[str, object]:
     curves = {
         name: tolerance_curve(y_test, pred) for name, pred in predictions.items()
     }
-    return {"scores": scores, "coarse_scores": coarse, "curves": curves, "tolerances": TENTH_TOLERANCES}
+    return {
+        "scores": scores,
+        "coarse_scores": coarse,
+        "curves": curves,
+        "tolerances": TENTH_TOLERANCES,
+        "predictions": predictions,
+    }
 
 
 def save_tolerance_plot(curves: dict[str, np.ndarray], tolerances=TENTH_TOLERANCES, path: Path | None = None) -> Path:
@@ -338,6 +344,49 @@ def save_tolerance_plot(curves: dict[str, np.ndarray], tolerances=TENTH_TOLERANC
     ax.set_ylim(0, 1)
     ax.set_title("How often a 0.1-point prediction lands close enough")
     ax.legend(frameon=False, fontsize=8, loc="lower right")
+    fig.tight_layout()
+    fig.savefig(path)
+    fig.savefig(path.with_suffix(".png"), dpi=200)
+    return path
+
+
+def save_tenth_confusion_plot(y_true, y_pred, path: Path | None = None) -> Path:
+    """Row-normalized confusion of the 91 displayed tenths.
+
+    A 91-by-91 grid cannot carry a number in every cell. Color is the share
+    of films with that true tenth, and the dashed line is an exact match.
+    """
+    path = FIGURES / "tenth_confusion.pdf" if path is None else Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    codes = np.arange(10, 101)
+    true_code = np.clip(_tenth_index(y_true), 10, 100)
+    pred_code = np.clip(_tenth_index(y_pred), 10, 100)
+    counts = confusion_matrix(true_code, pred_code, labels=codes)
+    # A tenth with a handful of test films paints a whole cell from one movie.
+    matrix = np.divide(
+        counts,
+        counts.sum(axis=1, keepdims=True),
+        out=np.full(counts.shape, np.nan),
+        where=counts.sum(axis=1, keepdims=True) >= 30,
+    )
+    fig, ax = plt.subplots(figsize=(7.0, 6.2))
+    image = ax.imshow(
+        np.ma.masked_invalid(matrix),
+        vmin=0,
+        vmax=0.15,
+        cmap="Blues",
+        origin="lower",
+        aspect="equal",
+    )
+    tick_pos = list(range(0, 91, 10))
+    tick_labels = [f"{(10 + pos) / 10:.0f}" for pos in tick_pos]
+    ax.set_xticks(tick_pos, tick_labels)
+    ax.set_yticks(tick_pos, tick_labels)
+    ax.set_xlabel("Predicted rating")
+    ax.set_ylabel("True rating")
+    ax.set_title("Where each true tenth is predicted")
+    ax.plot([-0.5, 90.5], [-0.5, 90.5], color="0.25", linewidth=0.8, linestyle="--")
+    fig.colorbar(image, ax=ax, fraction=0.046, pad=0.04, label="Share of that true rating")
     fig.tight_layout()
     fig.savefig(path)
     fig.savefig(path.with_suffix(".png"), dpi=200)
