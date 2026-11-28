@@ -1,0 +1,8 @@
+# IMDb non-commercial dumps are personal-use only and must not be republished.
+# Several files also exceed GitHub's 100 MB limit.
+data/raw/
+data/processed/
+
+.ipynb_checkpoints/
+__pycache__/
+.DS_Store
