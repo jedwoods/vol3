@@ -13,7 +13,7 @@ from sklearn.model_selection import KFold
 
 from imdb_data import RAW_DIR, ROOT
 
-CAST_CACHE = ROOT / "data" / "processed" / "cast_top3.csv.gz"
+CAST_CACHE = ROOT / "data" / "processed" / "cast_principals.csv.gz"
 CAST_CATEGORIES = ("actor", "actress")
 TOP_BILLED = 3
 
@@ -33,10 +33,12 @@ def read_crew(tconsts, role: str) -> pd.DataFrame:
     return pairs[["tconst", "nconst", "credit_order"]].reset_index(drop=True)
 
 
-def read_cast(tconsts, top: int = TOP_BILLED, cache=CAST_CACHE) -> pd.DataFrame:
-    """The top-billed actors and actresses of each film, from title.principals.
+def read_principal_cast(tconsts, cache=CAST_CACHE) -> pd.DataFrame:
+    """Every actor and actress credit in title.principals for the given films, in billing order.
 
-    title.principals is about 750 MB compressed, so the result is cached in
+    title.principals lists only a title's principal credits, about ten people
+    across all roles, so this is the principal cast, not the full cast list.
+    The file is about 750 MB compressed, so the result is cached in
     data/processed/. Delete the cache to rebuild it after a new download.
     """
     wanted = set(tconsts)
@@ -58,7 +60,6 @@ def read_cast(tconsts, top: int = TOP_BILLED, cache=CAST_CACHE) -> pd.DataFrame:
     )
     cast = (
         cast.sort_values(["tconst", "ordering"])
-        .groupby("tconst").head(top)
         .assign(credit_order=lambda f: f.groupby("tconst").cumcount())
         [["tconst", "nconst", "credit_order"]]
         .reset_index(drop=True)
@@ -69,6 +70,21 @@ def read_cast(tconsts, top: int = TOP_BILLED, cache=CAST_CACHE) -> pd.DataFrame:
         _no_cast_path(cache), index=False
     )
     return cast
+
+
+def read_cast(tconsts, top: int = TOP_BILLED) -> pd.DataFrame:
+    """The top-billed actors and actresses of each film."""
+    cast = read_principal_cast(tconsts)
+    return cast[cast["credit_order"] < top].reset_index(drop=True)
+
+
+def cast_size(movies, principal_cast) -> pd.DataFrame:
+    """Number of actors and actresses among a film's principal credits (0 if none)."""
+    counts = principal_cast.groupby("tconst").size()
+    return pd.DataFrame(
+        {"n_cast": counts.reindex(movies["tconst"]).fillna(0).astype(int).to_numpy()},
+        index=pd.Index(movies["tconst"], name="tconst"),
+    )
 
 
 def _no_cast_path(cache):

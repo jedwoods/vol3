@@ -32,21 +32,21 @@ Place abstract here. The abstract summarizes in one paragraph the main question 
 
 %% First Section
 \section{Research question and overview of the data }
-One of America's favorite passtimes as of late is watching movies. Every week a new movies come out and we don't possibly have the time to watch them all. It is useful to understand which movies are the most worth our time while not missing out on good movies if they are less popular or well known. Research has been done to predict the projected box office ticket sales they will receive.  
+One of America's favorite pastimes is watching movies. New movies come out every week, and no one has time to watch them all. It is useful to know which movies are most worth our time, without missing good movies that are less popular or less well known. Prior work has used machine learning to predict a movie's success and box office revenue \cite{ankit2020movie,udandarao2024revenue}, and supervised learning has also been used to predict movie ratings \cite{siddique2024rating}. Other work has built recommendation systems, similar to those used by Google and YouTube, that use machine learning to recommend movies to individual users \cite{10531374}.
 
- The quality of the research question(s) you are asking plays a big role in how good the entire project is. Make a clear case for why your question is interesting, well thought out, precisely formulated, and answerable, at least in principle, with adequate data and the techniques of machine learning.
+We take a simpler approach, using only the data available from IMDb \cite{imdb_datasets} to predict the rating a movie will receive. The dataset includes each movie's title, genres, directors, cast, runtime, release year, and other features. We investigate which factors contribute most to IMDb ratings. We also develop a model that predicts how well a movie will do from information available before it is released. This is an interesting prospect for those in the movie industry as they decide which genres of movies to produce and which directors, actors, and writers to include in their projects.
 
-    Briefly review what is already known about your research questions and what techniques others have used to study these questions. The best written reports include references to prior work.
-    Explain the data set, before analysis. Form a thoughtful hypothesis or hypotheses about the data. Answer the following questions and any others that may be relevant to your question and your data set:
-    \begin{itemize}
-        \item What weaknesses or problems does the data set have?
-        \item Why is this a good choice of data set to answer your research questions (as opposed to other similar data sets)?
-        \item What do you expect your analysis to reveal?
-        \item What other interesting questions will analyzing this data answer?
-        \end{itemize}
+IMDb ratings have flaws of their own, since taste in movies is subjective and the same movie can draw very different opinions from different people. Even when most people think a movie is good, a minority will disagree with its rating. Machine learning also assumes that the past predicts the future, but genres and movie preferences shift over time, which can lead to recency bias. However, this dataset is useful because it reflects the general population: anyone can vote, so the rating is not a score only for critics or extreme movie buffs. The dataset also contains over 100,000 films, which gives a wide range of movies for our analysis. We expect directors and actors to play a role in the quality of a movie, since people often go to see movies that star their favorite actors. We also hope to identify the best directors and actors through our analysis, using a scoring system that turns each person's track record into a numerical score.
 
-
-Also reference articles and sources \cite{Vandermeersch} that are relevant or that you used when learning and/or thinking about your project. You should also reference prior work that has considered similar questions.
+% Template guidance for this section (comments, not printed):
+% The quality of the research question(s) you are asking plays a big role in how good the entire project is. Make a clear case for why your question is interesting, well thought out, precisely formulated, and answerable, at least in principle, with adequate data and the techniques of machine learning.
+% Briefly review what is already known about your research questions and what techniques others have used to study these questions. The best written reports include references to prior work.
+% Explain the data set, before analysis. Form a thoughtful hypothesis or hypotheses about the data. Answer the following questions and any others that may be relevant to your question and your data set:
+%   - What weaknesses or problems does the data set have?
+%   - Why is this a good choice of data set to answer your research questions (as opposed to other similar data sets)?
+%   - What do you expect your analysis to reveal?
+%   - What other interesting questions will analyzing this data answer?
+% Also reference articles and sources that are relevant or that you used when learning and/or thinking about your project. You should also reference prior work that has considered similar questions.
 
 \begin{figure}[tph] %Put your images in a figure like this (or like in the Volume 4 template
      \centering
