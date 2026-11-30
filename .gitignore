@@ -8,3 +8,6 @@ __pycache__/
 .DS_Store
 
 .venv/
+
+# LaTeX build output
+build/
