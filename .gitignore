@@ -11,3 +11,15 @@ __pycache__/
 
 # LaTeX build output
 build/
+
+# LaTeX compilation output
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.log
+*.out
+*.synctex.gz
+*.toc
+writeup.pdf
