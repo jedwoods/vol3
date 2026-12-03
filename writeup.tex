@@ -18,75 +18,68 @@
 
 \begin{document}
 
-\title{Place title of Group Project Here}
-\author{Place Names of Group Members Here}
-
-% Change the date to match the date you actually wrote this paper
-\date{4 October 2024} % or use \today
+\title{Predicting an IMDb rating from year, runtime, and genre}
+\author{Jed Woods}
+\date{2 December 2026}
 
 \begin{abstract}
-Place abstract here. The abstract summarizes in one paragraph the main question and conclusions draw from your investigation.
+Release year, runtime, and genre account for about a third of the variance in a feature film's IMDb average rating. On 29,132 held-out films, gradient boosting has RMSE 1.01, against 1.27 for the training mean. In five rating bands the same features reach quadratic weighted kappa 0.17. Matching the displayed tenth is only a little more common than always guessing the most common tenth, and ratings under 2 or over 9 are scarce.
 \end{abstract}
 
-\maketitle % amsart requires the abstract before \maketitle
+\maketitle
 
-%% First Section
-\section{Research question and overview of the data }
+\section{Research question and overview of the data}
 
- The quality of the research question(s) you are asking plays a big role in how good the entire project is. Make a clear case for why your question is interesting, well thought out, precisely formulated, and answerable, at least in principle, with adequate data and the techniques of machine learning.
+How much of a feature film's IMDb average rating is associated with its release year, runtime, and genres? The rating is the mean of user votes, recorded to one decimal from 1.0 to 10.0. Voters choose to vote, and a film with few votes has an unstable mean.
 
-    Briefly review what is already known about your research questions and what techniques others have used to study these questions. The best written reports include references to prior work.
-    Explain the data set, before analysis. Form a thoughtful hypothesis or hypotheses about the data. Answer the following questions and any others that may be relevant to your question and your data set:
-    \begin{itemize}
-        \item What weaknesses or problems does the data set have?
-        \item Why is this a good choice of data set to answer your research questions (as opposed to other similar data sets)?
-        \item What do you expect your analysis to reveal?
-        \item What other interesting questions will analyzing this data answer?
-        \end{itemize}
+The data are the IMDb non-commercial dump of 28 November 2026~\cite{imdb}. \texttt{title.basics} has the title, year, runtime, and genres. \texttt{title.ratings} has the average and the vote count. The files have no script, cast, director, or budget, and adult titles and non-movies are mixed in with the feature films.
 
+The expectation going in was a shift of under a point for genre, a small rise with runtime, a small drop with year, and most of the rating left unexplained.
 
-Also reference articles and sources that are relevant or that you used when learning and/or thinking about your project. You should also reference prior work that has considered similar questions.
+\section{Data Cleaning / Feature Engineering}
 
-% Example figure from the course template. It included crossover1.png and
-% crossover2.png, which are not in this project, so it is omitted here.
-% Put project figures in a figure environment and reference them with \ref.
+\texttt{title.basics} lists 13,009,052 titles. Restricting to movies leaves 762,154. Dropping adult titles and joining to the ratings file leaves 347,724. The modeling table then requires a year from 1910 through 2026, a runtime from 40 to 300 minutes, at least one genre, and at least 100 votes. The vote rule drops 165,656 films. Genre tags that appear on fewer than 100 films, Talk-Show, Game-Show, and Reality-TV, are dropped. The result is 145,660 films with mean rating 5.90.
 
+Predictors are release year, runtime, and 23 genre indicators. The vote count is only a filter. It is unavailable for a film that has not been released. The split is 80/20 with seed 42, which is 116,528 training films and 29,132 test films. Every model below uses that split.
 
-
-%% Second Section 
-\section{Data Cleaning / Feature Engineering }
-
-  Tell us what you did when you were cleaning your data and engineering features.  Why did you make the choices that you did?  What are the consequences of those choices?
-
-
-%% Third Section
 \section{Data Visualization and Basic Analysis}
-Analyze the data, draw conclusions, and effectively communicate your main observations and results.
-\begin{itemize}
-    \item Calculate appropriate summary statistics.
-    \item Use appropriate plotting techniques, visualizations, and other tools and techniques you have learned, to thoughtfully identify and evaluate what the data are telling you,how well suited the data are to answering your problem,
 
-    \item Reference figures and plots, like Figure~\ref{fig:ordinal-roc}.
-\end{itemize}
+The median film is from 2009, runs 95 minutes, and rates 6.1. The rating has standard deviation 1.27. Correlation with year is \(-0.13\) and with runtime is \(0.21\). The 1st percentile of the rating is 2.5 and the 99th is 8.4. Only 484 films rate below 2.0, and 247 rate above 9.0.
 
+Five bands cover the scale: Poor is under 5 (21.0\%), Fair is 5 up to 6 (24.8\%), Good is 6 up to 7 (34.0\%), Very good is 7 up to 8 (17.4\%), and Excellent is 8 or higher (2.8\%). Good is the largest band.
 
+\section{Learning Algorithms and In-depth Analysis}
 
-%%Fourth Section
-\section{Learning Algorithms and In-depth Analysis }
+\subsection{Numeric rating}
 
- Analyze the data using the machine learning techniques discussed in class. Explain what research questions you can answer using the  machine learning techniques presented this semester, and if applicable, what you think you may be able to answer next semester.
+\begin{table}[ht]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{@{}lrrr@{}}
+\hline
+Model & RMSE & MAE & \(R^2\) \\
+\hline
+Training mean & 1.271 & 1.004 & 0.000 \\
+Linear, ridge, and lasso & 1.057 & 0.810 & 0.309 \\
+Random forest & 1.011 & 0.770 & 0.367 \\
+Gradient boosting & 1.009 & 0.768 & 0.370 \\
+PCA plus linear regression & 1.069 & 0.820 & 0.293 \\
+\hline
+\end{tabular}
+\caption{Test error for the numeric rating, in rating points. Linear regression, ridge, and lasso match to three decimals. The baseline predicts the training mean for every film.}
+\label{tab:regression}
+\end{table}
 
-Be able to explain the results of your analysis, whether the results are meaningful, and why you chose the tools that you used.  
+Gradient boosting is the lowest error in Table~\ref{tab:regression}. On the training set the linear fit has \(R^2\) 0.305 and adjusted \(R^2\) 0.304. Delete-one jackknife RMSE is 1.057, the same as the test RMSE. The largest variance inflation factor is 1.65. Ridge and lasso match ordinary least squares. Year and runtime are centered. A documentary tag is \(+1.51\) points, animation \(+0.90\), horror \(-0.79\), drama \(+0.45\), and action \(-0.34\). Each later year is \(-0.010\) points and each extra minute is \(+0.014\). The comedy coefficient is \(+0.006\), with jackknife \(t = 0.73\).
 
-\section{Ordinal classification of rating bands}
+PCA is fit on the genre indicators only. The first component holds 19\% of that variance, and 14 components are needed to reach 90\%. Swapping the genre columns for those components raises the linear model's test RMSE from 1.057 to 1.069.
 
-The regression asks for a number on the 1--10 scale and is scored with \(R^2\). This section asks whether release year, runtime, and genre can place a film in the correct rating band. The bands are fixed cuts: Poor is under 5, Fair is 5 to under 6, Good is 6 to under 7, Very good is 7 to under 8, and Excellent is 8 or higher. On the modeling table those bands hold 21.0\%, 24.8\%, 34.0\%, 17.4\%, and 2.8\% of films.
+\subsection{Rating bands}
 
-The measure of fit is quadratic weighted kappa. It scores agreement between the predicted band and the true band, counts a two-band miss more heavily than a one-band miss, and subtracts the agreement implied by the band sizes alone. Accuracy, the share of predictions within one band, and the mean absolute number of bands missed are reported with it.
+The bands above are the target. Quadratic weighted kappa charges a two-band miss more than a one-band miss and subtracts the agreement implied by the band sizes. The classifiers are trained on the band. The last row of Table~\ref{tab:ordinal} fits gradient boosting to the numeric rating and then cuts the prediction.
 
-The classifiers below are trained on the band. The last row trains gradient boosting on the numeric rating and then cuts the prediction into the same bands. All of them use the same features and the same 80/20 split as the regression.
-
-\begin{table}[tph]
+\begin{table}[ht]
 \centering
 \footnotesize
 \setlength{\tabcolsep}{4pt}
@@ -94,56 +87,52 @@ The classifiers below are trained on the band. The last row trains gradient boos
 \hline
 Model & Accuracy & Within 1 & MAE & Kappa & AUC \\
 \hline
-Modal band (always Good) & 0.340 & 0.764 & 0.897 & 0.000 & 0.500 \\
+Always Good & 0.340 & 0.764 & 0.897 & 0.000 & 0.500 \\
 Multinomial logistic & 0.443 & 0.860 & 0.714 & 0.138 & 0.732 \\
 Cumulative ordinal logistic & 0.445 & 0.866 & 0.705 & 0.147 & 0.731 \\
 Gradient boosting classifier & 0.463 & 0.873 & 0.682 & 0.174 & 0.759 \\
 Boosting regressor, then binned & 0.438 & 0.902 & 0.668 & 0.157 & --- \\
 \hline
 \end{tabular}
-\caption{Test-set scores for rating bands. Quadratic weighted kappa is the primary measure. Band MAE is the mean absolute difference in band index. The modal row predicts Good for every film.}
+\caption{Test scores for the five bands. Kappa is quadratic weighted. MAE is the mean absolute difference in band index. AUC is the macro average of the one-versus-rest curves. The binned regressor has no class probabilities.}
 \label{tab:ordinal}
 \end{table}
 
-The gradient boosting classifier has the highest kappa, 0.174. Exact-band accuracy rises from 0.340 to 0.463, and 87.3\% of test films are placed in the correct band or a neighbor. Kappa of this size is a small gain over chance. Cutting the numeric boosting prediction into bands has the smallest band error, 0.668, so that rule is preferable when a near miss is acceptable.
+The boosting classifier has the highest kappa, 0.174. Exact-band accuracy moves from 0.340 to 0.463, and 87.3\% of test films land in the true band or a neighbor. The binned regressor has the smallest band error, 0.668.
 
-\begin{figure}[tph]
+\begin{figure}[ht]
     \centering
-    \includegraphics[width=0.82\linewidth]{figures/ordinal_roc.pdf}
-    \caption{One-versus-rest ROC curves for the gradient boosting classifier on the held-out 20\% of films. The horizontal axis is the false positive rate and the vertical axis is the true positive rate, both for a single band against the other four. Each curve uses that band's predicted probability as the score. The dashed line is chance, where the true positive rate equals the false positive rate. Poor (AUC 0.826) and Excellent (AUC 0.836) are the separable bands. Fair (AUC 0.668) and Good (AUC 0.680) overlap. Source: IMDb non-commercial datasets, snapshot 28 November 2026, films with at least 100 votes.}
+    \includegraphics[width=0.72\linewidth]{figures/ordinal_roc.pdf}
+    \caption{One-versus-rest ROC curves for the gradient boosting classifier on the test films. Each curve scores one band against the other four. The dashed line is chance. Poor has AUC 0.826 and Excellent 0.836. Fair has 0.668 and Good 0.680. IMDb non-commercial datasets, 28 November 2026, films with at least 100 votes.}
     \label{fig:ordinal-roc}
 \end{figure}
 
-Figure~\ref{fig:ordinal-roc} separates ranking from the assigned label. The predicted probabilities rank films under 5 and films at 8 or above well above chance. In the row-normalized confusion matrix, 57\% of Poor films are predicted Poor, and 4\% of Excellent films are predicted Excellent. Of the Excellent films, 46\% are predicted Very good and 39\% are predicted Good. Fair and Very good are pulled into Good, the largest band. Year, runtime, and genre separate the tails in the ranking, and the hard label still concentrates on Good.
+In the row-normalized confusion matrix for that classifier, 57\% of Poor films are labeled Poor. Of Excellent films, 4\% are labeled Excellent, 46\% Very good, and 39\% Good. Fair and Very good are both pulled into Good.
 
-The same films can be cut at every tenth instead of every point. \texttt{average\-Rating} is already stored to one decimal, so this is 91 ordered values from 1.0 to 10.0. Exact agreement with the displayed tenth is 4.4\% for the boosting regressor snapped to the nearest tenth, and 3.8\% for always predicting the most common tenth. Mean absolute error is 0.77 rating points for that snapped regressor, 0.82 for multinomial logistic, and 1.13 for a gradient boosting classifier trained on the 91 tenths. The classifier is worse than the modal tenth. At this resolution the training loss treats 6.2 versus 7.5 as no worse than 6.2 versus 6.3, and several tenths have only a handful of films. Quadratic kappa on the tenth scale is 0.54 for the snapped regressor. That figure is larger than the 0.174 above because a one-point miss is a small step on a 90-step scale, so the two kappas are not comparable. Figure~\ref{fig:tenth-tolerance} shows the share of test films within a growing error allowance. Grouping the snapped predictions back into the one-point bands recovers the binned-regressor row of Table~\ref{tab:ordinal}.
+\subsection{Tenths}
 
-\begin{figure}[tph]
+The stored rating is already one decimal, so a bin width of 0.1 is one class per displayed rating, 91 values. Rounding the boosting regressor to the nearest tenth matches that tenth for 4.4\% of test films, against 3.8\% for always predicting the most common tenth. Mean absolute error is 0.77 points for the rounded regressor, 0.82 for multinomial logistic, and 1.13 for a gradient boosting classifier trained on the 91 tenths. The modal tenth has error 1.02, so the 91-class classifier loses to a constant guess. Its training loss treats a miss from 6.2 to 7.5 the same as a miss from 6.2 to 6.3. Kappa for the rounded regressor is 0.54. A one-point miss is 10 steps on a 90-step scale, so 0.54 and 0.174 are different resolutions. Cutting those rounded predictions back into the five bands matches the last row of Table~\ref{tab:ordinal}.
+
+\begin{figure}[ht]
     \centering
-    \includegraphics[width=0.82\linewidth]{figures/tenth_tolerance.pdf}
-    \caption{Share of test films whose predicted rating is within a given number of rating points of the true rating, after every prediction has been rounded to the nearest tenth. The horizontal axis is the allowed absolute error in rating points and the vertical axis is the share of the held-out 20\%. The boosting regressor rounded to the nearest tenth stays above the other rules. The gradient boosting classifier trained on the 91 tenths stays below the rule that always predicts the most common tenth. Source: IMDb non-commercial datasets, snapshot 28 November 2026, films with at least 100 votes.}
-    \label{fig:tenth-tolerance}
+    \includegraphics[width=0.68\linewidth]{figures/tenth_confusion.pdf}
+    \caption{Share of test films at each true tenth predicted at each tenth, for the boosting regressor rounded to the nearest tenth. The dashed line is an exact match. A true tenth with fewer than 30 test films is left blank. IMDb non-commercial datasets, 28 November 2026.}
+    \label{fig:tenth-confusion}
 \end{figure}
 
-%%Fifth Section
+The blank rows in Figure~\ref{fig:tenth-confusion} are tenths with fewer than 30 test films: 1.0 through 2.2, and 8.8 through 10.0. A single film at 9.8 would otherwise paint the whole row. On the rows that are drawn, predictions lie near the diagonal and move toward the middle. Films near 3 are predicted nearer 5, and films near 8 nearer 6 or 7.
+
 \section{Ethical Implications and Conclusions}
-Thoughtfully analyze the ethical implications of your research questions, the data you gathered, and the analysis that was performed.  Are there privacy or other implications from the collection or use of the data?  Could your results and methods be misused or misunderstood?  What can and should be done to prevent misuse and misunderstanding?  Could your algorithms and methods result in a destructive self-fulfilling feedback loop?  How could that be prevented or controlled?  What other ethical implications does your work have?  
 
+The dumps are licensed for personal and non-commercial use, and they are omitted from this paper~\cite{imdb}. The target is a vote average, and the fit pulls unusual films toward the middle of the scale, so the prediction is a poor stand-in for quality. The 100-vote cutoff keeps films people already watch. Publishing that prediction where people vote would give later voters a number to anchor on.
 
-This part should all be done before you get to \emph{page 5}.  The bibliography can spill on to page 6, but we won't read text that goes past page 5.
-
-
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-%% Bibliography below
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-\FloatBarrier % Keep the figures from being put after the bibliography
+\FloatBarrier
 \newpage
-%% Uncomment these once refs.bib exists.
-% \bibliographystyle{alpha}
-% \bibliography{refs}
 
 \begin{thebibliography}{99}
-\bibitem{placeholder} Add references here.
+\bibitem{imdb} IMDb, Non-commercial datasets. Snapshot 28 November 2026.\\
+\url{https://developer.imdb.com/non-commercial-datasets/}.\\
+Information courtesy of IMDb (\url{https://www.imdb.com}). Used with permission.
 \end{thebibliography}
 
 \end{document}
