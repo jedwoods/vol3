@@ -23,6 +23,12 @@
 \date{2 December 2026}
 
 \begin{abstract}
+How much of a feature film's IMDb average rating is associated with its release year, runtime, and genres? The rating is the mean of user votes, recorded to one decimal from 1.0 to 10.0. Voters choose to vote, and a film with few votes has an unstable mean.
+
+The data are the IMDb non-commercial dump of 28 November 2026~\cite{imdb}. \texttt{title.basics} has the title, year, runtime, and genres. \texttt{title.ratings} has the average and the vote count. The files have no script, cast, director, or budget, and adult titles and non-movies are mixed in with the feature films.
+
+The expectation going in was a that through a study of various predictive models, we would be able to determine how much of the rating is associated with the given features.
+
 Release year, runtime, and genre account for about a third of the variance in a feature film's IMDb average rating. On 29,132 held-out films, gradient boosting has RMSE 1.01, against 1.27 for the training mean. In five rating bands the same features reach quadratic weighted kappa 0.17. Matching the displayed tenth is only a little more common than always guessing the most common tenth, and ratings under 2 or over 9 are scarce.
 \end{abstract}
 
@@ -30,11 +36,11 @@ Release year, runtime, and genre account for about a third of the variance in a 
 
 \section{Research question and overview of the data}
 
-How much of a feature film's IMDb average rating is associated with its release year, runtime, and genres? The rating is the mean of user votes, recorded to one decimal from 1.0 to 10.0. Voters choose to vote, and a film with few votes has an unstable mean.
+We want to understand if we can predict a feature that is highly based of preference and varies highly between users. In this case, we are looking to predict the IMDb rating of a feature film based on its release year, runtime, and genres.
 
-The data are the IMDb non-commercial dump of 28 November 2026~\cite{imdb}. \texttt{title.basics} has the title, year, runtime, and genres. \texttt{title.ratings} has the average and the vote count. The files have no script, cast, director, or budget, and adult titles and non-movies are mixed in with the feature films.
+We seek to answer questions like what models are going to generalize well to new data, how much of the rating is associated with the given features, and what assumptions about the data can be flexible in order to give us the best prediction.
 
-The expectation going in was a shift of under a point for genre, a small rise with runtime, a small drop with year, and most of the rating left unexplained.
+
 
 \section{Data Cleaning / Feature Engineering}
 
@@ -46,7 +52,7 @@ Predictors are release year, runtime, and 23 genre indicators. The vote count is
 
 The median film is from 2009, runs 95 minutes, and rates 6.1. The rating has standard deviation 1.27. Correlation with year is \(-0.13\) and with runtime is \(0.21\). The 1st percentile of the rating is 2.5 and the 99th is 8.4. Only 484 films rate below 2.0, and 247 rate above 9.0.
 
-Five bands cover the scale: Poor is under 5 (21.0\%), Fair is 5 up to 6 (24.8\%), Good is 6 up to 7 (34.0\%), Very good is 7 up to 8 (17.4\%), and Excellent is 8 or higher (2.8\%). Good is the largest band.
+Five bands cover the scale: Poor is under 5 (21.0\%), Fair is 5 up to 6 (24.8\%), Good is 6 up to 7 (34.0\%), Very good is 7 up to 8 (17.4\%), and Excellent is 8 or higher (2.8\%). Good is the largest band. This is a simple way to categorize the rating into five groups, and we will use it to transform the rating into a categorical variable.
 
 \section{Learning Algorithms and In-depth Analysis}
 
@@ -125,6 +131,8 @@ The blank rows in Figure~\ref{fig:tenth-confusion} are tenths with fewer than 30
 \section{Ethical Implications and Conclusions}
 
 The dumps are licensed for personal and non-commercial use, and they are omitted from this paper~\cite{imdb}. The target is a vote average, and the fit pulls unusual films toward the middle of the scale, so the prediction is a poor stand-in for quality. The 100-vote cutoff keeps films people already watch. Publishing that prediction where people vote would give later voters a number to anchor on.
+
+
 
 \FloatBarrier
 \newpage
