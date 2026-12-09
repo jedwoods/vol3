@@ -48,20 +48,6 @@ IMDb ratings have flaws of their own, since taste in movies is subjective and th
 %   - What other interesting questions will analyzing this data answer?
 % Also reference articles and sources that are relevant or that you used when learning and/or thinking about your project. You should also reference prior work that has considered similar questions.
 
-\begin{figure}[tph] %Put your images in a figure like this (or like in the Volume 4 template
-     \centering
-      \begin{subfigure}[b]{0.45\textwidth}
-         \centering
-	   \includegraphics[width=.95\linewidth]{crossover1.png}
-     \end{subfigure}
-     \begin{subfigure}[b]{0.45\textwidth}
-         \centering
-	   \includegraphics[width=.95\linewidth]{crossover2.png}
-     \end{subfigure}
-     \caption[Behavior near $1/\sqrt{5}$]{Plots should be high resolution (pdf 300dpi), uncluttered, a reasonable size, and easily readable and understandable.  All figures should have a complete caption that helps the reader make sense of the figure even if they haven't read the paper yet. Here is an example: In these plots we consider the behavior of $p_1$ near $\alpha = 1/\sqrt{5}$ for several values of $n$.  The $x$ axis is the value of $\alpha$ and the $y$ axis is the value of $p_1$ The plot on the right is a zoomed in version of the one on the left.  The value $\alpha = 1/\sqrt{5}$ is indicated by a dashed line. We note that even under high magnification there is essentially no difference between $n= 20$ and $n =30$, which provides further evidence of the convergence of these functions as $n \to \infty$.}
-
-\label{fig:MeanSquaredError} % for automatic cross referencing
-\end{figure}
 
 
 
@@ -76,10 +62,63 @@ IMDb ratings have flaws of their own, since taste in movies is subjective and th
 Analyze the data, draw conclusions, and effectively communicate your main observations and results.
 \begin{itemize}
     \item Calculate appropriate summary statistics.
+    Data overview, historgrams showing more movies as time goes on. Ratings historgram decade by number of ratings
     \item Use appropriate plotting techniques, visualizations, and other tools and techniques you have learned, to thoughtfully identify and evaluate what the data are telling you,how well suited the data are to answering your problem,
-
-    \item Reference figures and plots, like Figure~\ref{fig:MeanSquaredError}.
+    Number of films, distrbution of ratings bell curve?
+    \item Reference figures and plots, like Figure~\ref{fig:distributions}.
 \end{itemize}
+
+\subsection*{Ratings and release years}
+
+% TODO: analysis of the rating and release-year distributions (Figure~\ref{fig:distributions}).
+
+
+\begin{figure}[htbp]
+    \centering
+    \begin{subfigure}[t]{0.495\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{figures/rating_hist.pdf}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[t]{0.495\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{figures/start_year_hist.pdf}
+    \end{subfigure}
+    \caption{Distributions over the cleaned table of films. Left: IMDb average rating in bins of 0.2, with the overall mean (5.90) marked by the dashed line. Right: number of films released in each two-year bin from 1910 through 2026.}
+    \label{fig:distributions}
+\end{figure}
+
+\subsection*{Genres}
+
+% TODO: analysis of genre counts and genre mean ratings (Figure~\ref{fig:genres}).
+
+
+\begin{figure}[htbp]
+    \centering
+    \begin{subfigure}[t]{0.495\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{figures/genre_counts.pdf}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[t]{0.495\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{figures/genre_mean_rating.pdf}
+    \end{subfigure}
+    \caption{Genres in the cleaned table. A film can carry up to three genres, so it counts toward each of them. Left: number of films with each genre, on a log scale; the dashed line marks the 100-film cutoff for a genre to enter the feature matrix. Right: mean rating of the films with each genre, against the overall mean of 5.90 (vertical line). Genres above the overall mean are blue, those below are orange.}
+    \label{fig:genres}
+\end{figure}
+
+\subsection*{Rating bands over time}
+
+% TODO: analysis of how the rating bands shift by decade (Figure~\ref{fig:decade_bands}).
+
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{figures/decade_rating_bands.pdf}
+    \caption{Share of each decade's films in each rating band: Poor (under 5), Fair (5 to under 6), Good (6 to under 7), Very good (7 to under 8), and Excellent (8 or higher). The number above each bar is the number of films released in that decade (k = thousand). The 2020s cover only 2020 through 2026.}
+    \label{fig:decade_bands}
+\end{figure}
 
 
 
@@ -87,8 +126,12 @@ Analyze the data, draw conclusions, and effectively communicate your main observ
 \section{Learning Algorithms and In-depth Analysis }
 
  Analyze the data using the machine learning techniques discussed in class. Explain what research questions you can answer using the  machine learning techniques presented this semester, and if applicable, what you think you may be able to answer next semester.
-
+-Random Forest Methods, what splits does it choose?
+-Linear Regression and R2 score with different features.
+-EBM for feature importances
 Be able to explain the results of your analysis, whether the results are meaningful, and why you chose the tools that you used.  
+-Why multiclass is better suited for this task.
+
 
 %%Fifth Section
 \section{Ethical Implications and Conclusions}
