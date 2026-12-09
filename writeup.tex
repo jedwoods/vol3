@@ -19,40 +19,38 @@
 \begin{document}
 
 \title{Predicting an IMDb rating from year, runtime, and genre}
-\author{Jed Woods}
+\author{Jed Woods \and Ryan Haines}
 \date{2 December 2026}
 
 \begin{abstract}
-How much of a feature film's IMDb average rating is associated with its release year, runtime, and genres? The rating is the mean of user votes, recorded to one decimal from 1.0 to 10.0. Voters choose to vote, and a film with few votes has an unstable mean.
-
-The data are the IMDb non-commercial dump of 28 November 2026~\cite{imdb}. \texttt{title.basics} has the title, year, runtime, and genres. \texttt{title.ratings} has the average and the vote count. The files have no script, cast, director, or budget, and adult titles and non-movies are mixed in with the feature films.
-
-The expectation going in was a that through a study of various predictive models, we would be able to determine how much of the rating is associated with the given features.
-
-Release year, runtime, and genre account for about a third of the variance in a feature film's IMDb average rating. On 29,132 held-out films, gradient boosting has RMSE 1.01, against 1.27 for the training mean. In five rating bands the same features reach quadratic weighted kappa 0.17. Matching the displayed tenth is only a little more common than always guessing the most common tenth, and ratings under 2 or over 9 are scarce.
+We test how well release year, runtime, and genre can predict a feature film's IMDb average rating. Using IMDb's 28 November 2026 non-commercial dataset, we keep 145,660 films with at least 100 votes and compare several models on the same held-out test set of 29,132 films. Gradient boosting has a root mean squared error of 1.01 rating points, compared with 1.27 for a model that always predicts the training-set mean. The three features explain about 37\% of the rating variation in this test set. They are much less useful for predicting an exact displayed tenth: the model is correct 4.4\% of the time, versus 3.8\% for always guessing the most common tenth. These results measure prediction of IMDb voters' averages, not a film's quality or any causal effect of its features.
 \end{abstract}
 
 \maketitle
 
 \section{Research question and overview of the data}
 
-We want to understand if we can predict a feature that is highly based of preference and varies highly between users. In this case, we are looking to predict the IMDb rating of a feature film based on its release year, runtime, and genres.
+IMDb's average rating summarizes the votes submitted by its users. It reflects those voters' preferences, and it can change as more people vote. Our project asks a focused prediction question: how accurately can we estimate a feature film's IMDb average using only its release year, runtime, and genre labels?
 
-We seek to answer questions like what models are going to generalize well to new data, how much of the rating is associated with the given features, and what assumptions about the data can be flexible in order to give us the best prediction.
+We compare several models to see which predicts ratings best for films it did not train on. We also recast the numeric rating as five broad bands and, separately, as the displayed tenths. This lets us see whether the features are more useful for a broad rating range than for an exact score. The goal is to measure predictive performance and association. The analysis cannot tell us that a genre, runtime, or release year causes a rating to change, and it does not estimate an individual viewer's opinion.
+
+We use only year, runtime, and genres so the prediction task is easy to describe and uses basic title information. We do not include cast, director, plot, budget, or marketing information. That makes the task narrower than predicting a film's eventual reception with every available signal.
 
 
 
 \section{Data Cleaning / Feature Engineering}
 
-\texttt{title.basics} lists 13,009,052 titles. Restricting to movies leaves 762,154. Dropping adult titles and joining to the ratings file leaves 347,724. The modeling table then requires a year from 1910 through 2026, a runtime from 40 to 300 minutes, at least one genre, and at least 100 votes. The vote rule drops 165,656 films. Genre tags that appear on fewer than 100 films, Talk-Show, Game-Show, and Reality-TV, are dropped. The result is 145,660 films with mean rating 5.90.
+The IMDb dump has separate files for title information and ratings. We join them by title ID, keep entries labeled as movies, remove adult titles, and require a known rating. We then keep films released from 1910 through 2026 with runtimes from 40 to 300 minutes, at least one genre, and at least 100 votes. The vote threshold reduces the effect of averages based on only a few votes, but it also excludes newer and less-seen films. The cleaned table contains 145,660 films and has a mean rating of 5.90.
 
-Predictors are release year, runtime, and 23 genre indicators. The vote count is only a filter. It is unavailable for a film that has not been released. The split is 80/20 with seed 42, which is 116,528 training films and 29,132 test films. Every model below uses that split.
+Each film is represented by its release year, runtime, and a set of genre indicators. A film can have several genres, so more than one indicator can be set to 1. We exclude genre labels that occur on fewer than 100 films; in this dataset these are Talk-Show, Game-Show, and Reality-TV. The final feature set has 23 genre indicators in addition to year and runtime. Vote count is used only to select the data, not as a predictor, because it is not known before a film is released.
+
+We use a random 80/20 split with seed 42: 116,528 films for training and 29,132 for testing. Models learn patterns from the training films, then we score their predictions on the held-out test films. The same split is used throughout so the model comparisons are on equal terms.
 
 \section{Data Visualization and Basic Analysis}
 
 The median film is from 2009, runs 95 minutes, and rates 6.1. The rating has standard deviation 1.27. Correlation with year is \(-0.13\) and with runtime is \(0.21\). The 1st percentile of the rating is 2.5 and the 99th is 8.4. Only 484 films rate below 2.0, and 247 rate above 9.0.
 
-Five bands cover the scale: Poor is under 5 (21.0\%), Fair is 5 up to 6 (24.8\%), Good is 6 up to 7 (34.0\%), Very good is 7 up to 8 (17.4\%), and Excellent is 8 or higher (2.8\%). Good is the largest band. This is a simple way to categorize the rating into five groups, and we will use it to transform the rating into a categorical variable.
+For one comparison, we group ratings into five bands: Poor is below 5 (21.0\%), Fair is 5 to below 6 (24.8\%), Good is 6 to below 7 (34.0\%), Very good is 7 to below 8 (17.4\%), and Excellent is 8 or higher (2.8\%). These broad groups make it possible to ask whether a model can identify a general rating level even when it misses the exact score. The groups are uneven in size, especially the small Excellent group, which makes that category harder to learn.
 
 \section{Learning Algorithms and In-depth Analysis}
 
@@ -73,11 +71,13 @@ Gradient boosting & 1.009 & 0.768 & 0.370 \\
 PCA plus linear regression & 1.069 & 0.820 & 0.293 \\
 \hline
 \end{tabular}
-\caption{Test error for the numeric rating, in rating points. Linear regression, ridge, and lasso match to three decimals. The baseline predicts the training mean for every film.}
+\caption{Test error for the numeric rating, in rating points.}
 \label{tab:regression}
 \end{table}
 
-Gradient boosting is the lowest error in Table~\ref{tab:regression}. On the training set the linear fit has \(R^2\) 0.305 and adjusted \(R^2\) 0.304. Delete-one jackknife RMSE is 1.057, the same as the test RMSE. The largest variance inflation factor is 1.65. Ridge and lasso match ordinary least squares. Year and runtime are centered. A documentary tag is \(+1.51\) points, animation \(+0.90\), horror \(-0.79\), drama \(+0.45\), and action \(-0.34\). Each later year is \(-0.010\) points and each extra minute is \(+0.014\). The comedy coefficient is \(+0.006\), with jackknife \(t = 0.73\).
+Gradient boosting has the lowest test error in Table~\ref{tab:regression}, though its RMSE of 1.009 is nearly the same as the random forest's 1.011. RMSE is the typical prediction error with larger errors penalized more; MAE is the average absolute error. Both are measured in rating points, so the best model's MAE of 0.768 means its predictions miss by about 0.77 points on average. Its \(R^2\) of 0.370 means it accounts for about 37\% of the test-set variation around the mean. The remaining variation is not captured by these three inputs.
+
+For interpretation, the linear model estimates the average association of each input with rating while holding the other inputs fixed. Relative to the model's reference values, the documentary indicator is associated with a 1.51-point higher rating, animation with 0.90 higher, horror with 0.79 lower, drama with 0.45 higher, and action with 0.34 lower. The linear estimate for each later release year is 0.010 points lower, and each additional runtime minute is 0.014 points higher. These are model associations, not causal effects. For example, the comedy estimate is only 0.006 points, with jackknife \(t=0.73\), which offers little evidence of a meaningful linear association in this sample.
 
 PCA is fit on the genre indicators only. The first component holds 19\% of that variance, and 14 components are needed to reach 90\%. Swapping the genre columns for those components raises the linear model's test RMSE from 1.057 to 1.069.
 
@@ -104,7 +104,7 @@ Boosting regressor, then binned & 0.438 & 0.902 & 0.668 & 0.157 & --- \\
 \label{tab:ordinal}
 \end{table}
 
-The boosting classifier has the highest kappa, 0.174. Exact-band accuracy moves from 0.340 to 0.463, and 87.3\% of test films land in the true band or a neighbor. The binned regressor has the smallest band error, 0.668.
+The boosting classifier has the highest quadratic weighted kappa, 0.174. Kappa summarizes agreement while penalizing errors more when predicted bands are farther from the true band; 0 indicates agreement no better than the class-frequency baseline, and 1 is perfect agreement. Exact-band accuracy rises from 0.340 for always guessing Good to 0.463, and 87.3\% of test films are placed in the correct band or a neighboring band. The regressor converted to bands has the lowest mean band error (0.668), but the classifier is slightly better on exact-band accuracy and kappa. Overall, the features provide some signal for broad rating levels, but agreement remains modest.
 
 \begin{figure}[ht]
     \centering
@@ -130,12 +130,13 @@ The blank rows in Figure~\ref{fig:tenth-confusion} are tenths with fewer than 30
 
 \section{Ethical Implications and Conclusions}
 
-The dumps are licensed for personal and non-commercial use, and they are omitted from this paper~\cite{imdb}. The target is a vote average, and the fit pulls unusual films toward the middle of the scale, so the prediction is a poor stand-in for quality. The 100-vote cutoff keeps films people already watch. Publishing that prediction where people vote would give later voters a number to anchor on.
+We built a prediction task from IMDb's non-commercial title and rating files: use release year, runtime, and genre to estimate the average rating for films with at least 100 votes. We compared regression models for the numeric rating and classifiers for five rating bands, using one held-out test set for all comparisons. Gradient boosting performed best on numeric RMSE, but its error was still about one rating point. It explained around 37\% of rating variation. For five broad bands it did better than always guessing the most common band, although many predictions were still off by one band. For exact tenths, performance was only slightly above the most-common-tenth guess. The features therefore help estimate broad tendencies, but they do not determine a film's rating.
+
+The outcome is an average of votes from people who chose to rate each film, not an objective measure of quality or a forecast of what every viewer will think. Predictions also tend to pull unusual ratings toward the middle, and the 100-vote cutoff leaves out films with little existing audience activity. Using such predictions to influence future voters could anchor their opinions. The IMDb dumps are for personal, non-commercial use and are not redistributed with this paper~\cite{imdb}.
 
 
 
 \FloatBarrier
-\newpage
 
 \begin{thebibliography}{99}
 \bibitem{imdb} IMDb, Non-commercial datasets. Snapshot 28 November 2026.\\
