@@ -114,8 +114,12 @@ def variance_inflation(X: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(rows).sort_values("VIF", ascending=False).reset_index(drop=True)
 
 
-def fit_regressors(X_train, X_test, y_train, y_test) -> pd.DataFrame:
-    """Score every rating model on the held-out 20%."""
+def fit_regressors(X_train, X_test, y_train, y_test, pca_columns=None) -> pd.DataFrame:
+    """Score every rating model on the held-out 20%.
+
+    PCA compresses `pca_columns` (default: every column except year and
+    runtime, i.e. the genre indicators) and passes the rest through scaled.
+    """
     rows = []
     baseline = np.full(len(y_test), float(y_train.mean()))
     rows.append({"model": "Train-mean baseline", **regression_scores(y_test, baseline)})
@@ -158,7 +162,7 @@ def fit_regressors(X_train, X_test, y_train, y_test) -> pd.DataFrame:
         rows.append({"model": name, **regression_scores(y_test, pred)})
         fitted[name] = model
 
-    pca_pred, pca_info = _pca_predict(X_train, X_test, y_train)
+    pca_pred, pca_info = _pca_predict(X_train, X_test, y_train, pca_columns)
     rows.append({"model": "PCA + linear regression", **regression_scores(y_test, pca_pred)})
     table = pd.DataFrame(rows).set_index("model")
     table.attrs["fitted"] = fitted
@@ -170,14 +174,17 @@ def fit_regressors(X_train, X_test, y_train, y_test) -> pd.DataFrame:
     return table
 
 
-def _pca_predict(X_train, X_test, y_train):
-    genre_cols = [c for c in X_train.columns if c not in NUMERIC]
+def _pca_predict(X_train, X_test, y_train, pca_columns=None):
+    if pca_columns is None:
+        pca_columns = [c for c in X_train.columns if c not in NUMERIC]
+    genre_cols = list(pca_columns)
+    passthrough = [c for c in X_train.columns if c not in genre_cols]
     pca = PCA(n_components=0.90, random_state=42)
     genre_train = pca.fit_transform(X_train[genre_cols])
     genre_test = pca.transform(X_test[genre_cols])
     scaler = StandardScaler()
-    numeric_train = scaler.fit_transform(X_train[NUMERIC])
-    numeric_test = scaler.transform(X_test[NUMERIC])
+    numeric_train = scaler.fit_transform(X_train[passthrough])
+    numeric_test = scaler.transform(X_test[passthrough])
     model = LinearRegression().fit(
         np.hstack([numeric_train, genre_train]),
         y_train,

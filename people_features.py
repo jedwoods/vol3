@@ -1,7 +1,10 @@
 """Features built from the people on a film and its original title.
 
 Track-record features (director, writer, lead cast) use ratings, so they are
-computed from training films only, out-of-fold for the training rows. The
+computed from training films only. `prior_track_record` uses only each
+person's films from earlier years, so a film's features hold nothing that
+was unknown when it came out; `full_features.py` uses it. The older
+`oof_track_record` (out-of-fold, every year) is kept for `ebm.ipynb`. The
 career and title features use no ratings and can be built from every film.
 """
 
@@ -161,6 +164,49 @@ def oof_track_record(pairs, rating, train_ids, test_ids, prefix: str,
     ).loc[train_ids]
     test = track_record(pairs, rating, train_ids, pd.Index(test_ids), prefix, shrink)
     return train, test
+
+
+def prior_track_record(pairs, rating, year, train_ids, apply_ids, prefix: str,
+                       shrink: float = 5) -> pd.DataFrame:
+    """Track records from each person's earlier training films only.
+
+    A film released in year y is scored from the person's training films
+    released in years strictly before y, so the feature uses only ratings of
+    films that came out before it and never a test film's rating. Each
+    person's score is that mean rating shrunk toward the training mean by
+    `shrink` pseudo-films; a film's score is the mean over its people, and
+    `{prefix}_films` is the largest earlier-film count among them. Films with
+    no earlier training films for anyone get the training mean and a count
+    of 0. Ratings are the snapshot's current averages, not the averages on
+    the earlier films' own release dates.
+
+    Unlike `oof_track_record`, no folds are needed: a film's own rating can
+    never enter its own score, because it is not from an earlier year.
+    """
+    train_ids = pd.Index(train_ids)
+    prior = float(rating.loc[train_ids].mean())
+
+    # Running totals of each person's training ratings, by release year.
+    fit = pairs[pairs["tconst"].isin(train_ids)].assign(
+        year=lambda d: d["tconst"].map(year), r=lambda d: d["tconst"].map(rating))
+    by_year = fit.groupby(["nconst", "year"])["r"].agg(["sum", "count"]).reset_index()
+    by_year[["sum", "count"]] = by_year.groupby("nconst")[["sum", "count"]].cumsum()
+
+    # For each (film, person), the totals over years strictly before the film's year.
+    apply = pairs[pairs["tconst"].isin(pd.Index(apply_ids))].assign(
+        year=lambda d: d["tconst"].map(year))
+    merged = pd.merge_asof(
+        apply.sort_values("year"), by_year.sort_values("year"),
+        on="year", by="nconst", allow_exact_matches=False, direction="backward",
+    )
+    merged[["sum", "count"]] = merged[["sum", "count"]].fillna(0)
+    merged["score"] = (merged["sum"] + shrink * prior) / (merged["count"] + shrink)
+
+    per_film = merged.groupby("tconst").agg(score=("score", "mean"), films=("count", "max"))
+    per_film = per_film.reindex(pd.Index(apply_ids))
+    per_film["score"] = per_film["score"].fillna(prior)
+    per_film["films"] = per_film["films"].fillna(0)
+    return per_film.add_prefix(f"{prefix}_")
 
 
 # Features that use no ratings ------------------------------------------------

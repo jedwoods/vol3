@@ -1,9 +1,10 @@
 %%
 %%                  TEMPLATE for Math 402/436 project report
 %%
-%% combined.tex: main.tex (intro, figures, outline notes) merged with writeup.tex
-%% (cleaning, results, conclusions). Red [GAP: ...] notes mark what is still missing
-%% or inconsistent. Set \showgapsfalse to hide them.
+%% combined.tex: main.tex (intro, Section 3 figures) merged with writeup.tex
+%% (cleaning, results, conclusions). Red [TODO n] markers number the writing
+%% still to do; the comment next to each lists the numbers to use.
+%% Set \showtodosfalse to hide the markers.
 \documentclass[11pt]{amsart}
 %%% WARNING: Do NOT change the page size, fonts, or margins!  Penalties will apply.
 
@@ -16,9 +17,9 @@
 \usepackage{subcaption} %Allows subfigures
 \usepackage{xcolor}
 
-\newif\ifshowgaps
-\showgapstrue
-\newcommand{\gap}[1]{\ifshowgaps{\color{red}\textbf{[GAP:} #1\textbf{]}}\fi}
+\newif\ifshowtodos
+\showtodostrue
+\newcommand{\todo}[1]{\ifshowtodos{\color{red}\textbf{[TODO #1]}}\fi}
 
 %%% WARNING: Do NOT change the page size, fonts, or margins!  Penalties will apply.
 %%% WARNING: Do NOT change the page size, fonts, or margins!  Penalties will apply.
@@ -30,8 +31,10 @@
 \date{\today}
 
 \begin{abstract}
-We test how well release year, runtime, and genre can predict a feature film's IMDb average rating. Using IMDb's 28 November 2026 non-commercial dataset, we keep 145,660 films with at least 100 votes and compare several models on the same held-out test set of 29,132 films. Gradient boosting has a root mean squared error of 1.01 rating points, compared with 1.27 for a model that always predicts the training-set mean. The three features explain about 37\% of the rating variation in this test set. They are much less useful for predicting an exact displayed tenth: the model is correct 4.4\% of the time, versus 3.8\% for always guessing the most common tenth. These results measure prediction of IMDb voters' averages, not a film's quality or any causal effect of its features.
-\gap{The abstract covers only year, runtime, and genre. If the director, writer, and cast results (EBM) go in the paper, the abstract should report them, since the introduction promises them.}
+We test how well release year, runtime, and genre can predict a feature film's IMDb average rating. Using IMDb's 28 November 2026 non-commercial dataset, we keep 145,690 films with at least 100 votes and compare several models on the same held-out test set of 29,132 films. Gradient boosting has a root mean squared error of 1.01 rating points, compared with 1.27 for a model that always predicts the training-set mean. The three features explain about 37\% of the rating variation in this test set. They are much less useful for predicting an exact displayed tenth: the model is correct 4.4\% of the time, versus 3.8\% for always guessing the most common tenth. These results measure prediction of IMDb voters' averages, not a film's quality or any causal effect of its features.
+\todo{2}
+% Abstract still describes base features. Full features: gradient boosting RMSE 0.893,
+% MAE 0.668, R^2 0.506 (vs 1.008 / 0.766 / 0.371 base); band accuracy 52.4% vs 34.0% baseline.
 \end{abstract}
 
 \maketitle
@@ -39,64 +42,78 @@ We test how well release year, runtime, and genre can predict a feature film's I
 %% First Section
 \section{Research question and overview of the data}
 
-% --- from main.tex: motivation and prior work
-One of America's favorite pastimes is watching movies. New movies come out every week, and no one has time to watch them all. It is useful to know which movies are most worth our time, without missing good movies that are less popular or less well known. Prior work has used machine learning to predict a movie's success and box office revenue \cite{ankit2020movie,udandarao2024revenue}, and supervised learning has also been used to predict movie ratings \cite{siddique2024rating}. Other work has built recommendation systems, similar to those used by Google and YouTube, that use machine learning to recommend movies to individual users \cite{10531374}.
+One of America's favorite pastimes is watching movies. New movies come out every week, and no one has time to watch them all. It is useful to know which movies are most worth our time, without missing good movies that are less popular or less well known. Prior work has used machine learning to predict a movie's success and box office revenue \cite{ankit2020movie,udandarao2024revenue}, and supervised learning has also been used to predict movie ratings \cite{siddique2024rating}. Other work has built recommendation systems, similar to those used by Netflix and other streaming services, that use machine learning to recommend movies to individual users \cite{10531374}. We plan to use information only avalible to us prior to release in the IMDB dataset.
 
-% --- from writeup.tex: the focused question
-IMDb's average rating summarizes the votes submitted by its users. It reflects those voters' preferences, and it can change as more people vote. Our project asks a focused prediction question: how accurately can we estimate a feature film's IMDb average using only its release year, runtime, and genre labels?
+Our project asks two questions. First, how accurately can we predict a feature film's IMDb average rating using only information available before its release? Second, which features matter most for that prediction? Because the analysis is predictive, "matters most" means most useful for prediction, not a cause of higher or lower ratings.
 
-We compare several models to see which predicts ratings best for films it did not train on. We also recast the numeric rating as five broad bands and, separately, as the displayed tenths. This lets us see whether the features are more useful for a broad rating range than for an exact score. The goal is to measure predictive performance and association. The analysis cannot tell us that a genre, runtime, or release year causes a rating to change, and it does not estimate an individual viewer's opinion.
+IMDb ratings have flaws of their own, since taste in movies is subjective and the same movie can draw very different opinions from different people. Even when most people think a movie is good, a minority will disagree with its rating. Machine learning also assumes that the past predicts the future, but genres and movie preferences shift over time, which can lead to recency bias. However, this dataset \cite{imdb_datasets} is useful because it reflects the general population: anyone can vote, so the rating is not a score only for critics or extreme movie buffs. The dataset also contains over 100,000 films, with their corresponding year, runtime, genre, and cast information. The data does not include plot, budget, or marketing information. That makes the task narrower than predicting a film's eventual reception with every available signal.
 
-% --- from main.tex: data set strengths and weaknesses
-IMDb ratings have flaws of their own, since taste in movies is subjective and the same movie can draw very different opinions from different people. Even when most people think a movie is good, a minority will disagree with its rating. Machine learning also assumes that the past predicts the future, but genres and movie preferences shift over time, which can lead to recency bias. However, this dataset \cite{imdb_datasets} is useful because it reflects the general population: anyone can vote, so the rating is not a score only for critics or extreme movie buffs. The dataset also contains over 100,000 films, which gives a wide range of movies for our analysis.
+We expect directors and actors to play a role in the quality of a movie, since people often go to see movies that star their favorite actors or directors. We will use predictive models such as Random Forests, Linear/Logistic Regression and Gradient Boosting to answer our research questions.
 
-% --- conflicting scope, kept from both files
-We use only year, runtime, and genres so the prediction task is easy to describe and uses basic title information. We do not include cast, director, plot, budget, or marketing information. That makes the task narrower than predicting a film's eventual reception with every available signal.
-
-We expect directors and actors to play a role in the quality of a movie, since people often go to see movies that star their favorite actors. We also hope to identify the best directors and actors through our analysis, using a scoring system that turns each person's track record into a numerical score.
-
-\gap{Scope conflict. The previous two paragraphs disagree: one says no cast or director information is used, the other promises director and actor track-record scores. \texttt{ebm.ipynb} and \texttt{people\_features.py} build those scores, but no results from them appear in the paper. Either add the EBM results (Section~\ref{sec:learning}) and rewrite the first paragraph, or drop the second.}
-
-\gap{State a hypothesis explicitly (the template asks what you expect the analysis to reveal), for example which genres you expect to rate higher, or how much you expect year, runtime, and genre to explain.}
 
 %% Second Section
 \section{Data Cleaning / Feature Engineering}
 
-The IMDb dump has separate files for title information and ratings. We join them by title ID, keep entries labeled as movies, remove adult titles, and require a known rating. We then keep films released from 1910 through 2026 with runtimes from 40 to 300 minutes, at least one genre, and at least 100 votes. The vote threshold reduces the effect of averages based on only a few votes, but it also excludes newer and less-seen films. The cleaned table contains 145,660 films and has a mean rating of 5.90.
+The IMDb dump has separate files for title information and ratings. We join them by title ID, keep entries labeled as movies, remove adult titles, and require a known rating. We then keep films released from 1910 through 2026 with runtimes from 40 to 300 minutes, at least one genre, and at least 100 votes. The vote threshold reduces the effect of averages based on only a few votes, but it also excludes newer and less-seen films. The cleaned table contains 145,690 films and has a mean rating of 5.90.
 
-Each film is represented by its release year, runtime, and a set of genre indicators. A film can have several genres, so more than one indicator can be set to 1. We exclude genre labels that occur on fewer than 100 films; in this dataset these are Talk-Show, Game-Show, and Reality-TV. The final feature set has 23 genre indicators in addition to year and runtime. Vote count is used only to select the data, not as a predictor, because it is not known before a film is released.
+Each film is represented by its release year, runtime, a set of genre indicators, and cast scores. A film can have several genres, so more than one indicator can be set to 1. We exclude genre labels that occur on fewer than 100 films; in this dataset these are Talk-Show, Game-Show, and Reality-TV. The final feature set has 23 genre indicators in addition to year and runtime. Vote count is used only to select the data, not as a predictor, because it is not known before a film is released.
 
-We use a random 80/20 split with seed 42: 116,528 films for training and 29,132 for testing. Models learn patterns from the training films, then we score their predictions on the held-out test films. The same split is used throughout so the model comparisons are on equal terms.
+We create director track record, writer track record, and cast track record score. These scores are created by looking at previous movies that these indibiuls have worked on and using a rated average of these previous score. A higher score represents how well the indiviual has performed in other productions. To avoid overfitting we keep the cast list limited to the top 3 actors on each films since they will have the most impact on the film.
 
-\gap{If the people features are used: describe how director, writer, and top-3 cast track records are built (out-of-fold on training ratings only, shrunk toward the mean for people with few films), plus director age, prior films, cast size, and the retitled flag. \texttt{data\_overview.ipynb} has the feature catalog.}
+We use a random 80/20 split with seed 42: 116,552 films for training and 29,138 for testing. Models learn patterns from the training films, then we score their predictions on the held-out test films. The same split is used throughout so the model comparisons are on equal terms.
+
+Evaluating the use of these track record features show that including these features have improved both the AIC and BIC than keeping them out. 
+
+\todo{3}
+% Full features (full_features.py, 40 columns): director/writer/top-3 cast track records
+% (mean rating of the person's TRAINING films from STRICTLY EARLIER years, shrunk toward the
+% training mean by 5 pseudo-films; *_films = largest earlier-film count among the people;
+% people_features.prior_track_record), director age (+ missing flag, filled with train mean),
+% director prior films, director wrote, number of writers, cast size, retitled flag,
+% squared centered year and runtime. Every feature was known at release; the only caveat is
+% that earlier films' ratings are today's averages. Justify each; note leakage handling.
+% AIC/BIC (ols_selection.ipynb): dropping any group raises AIC and BIC (Year +15 BIC ...
+% Genres +15,000); best of 640 group subsets = all groups; backward BIC keeps 32 of 40
+% columns; test RMSE 0.958 either way. Figure: figures/ols_group_ablation.pdf.
 
 %% Third Section
 \section{Data Visualization and Basic Analysis}
 
-The median film is from 2009, runs 95 minutes, and rates 6.1. The rating has standard deviation 1.27. Correlation with year is \(-0.13\) and with runtime is \(0.21\). The 1st percentile of the rating is 2.5 and the 99th is 8.4. Only 484 films rate below 2.0, and 247 rate above 9.0.
+The median film is from 2009, runs 95 minutes, and rates 6.1. The rating has standard deviation 1.27. Correlation with year is \(-0.13\) and with runtime is \(0.21\). The 1st percentile of the rating is 2.5 and the 99th is 8.4. Only 484 films rate below 2.0, and 252 rate above 9.0.
 
 \subsection*{Ratings and release years}
 
-\gap{Analysis of Figure~\ref{fig:distributions}: the shape of the rating distribution (left skew, peak near 6.5) and the growth in films per year, especially after 2000.}
+\todo{4}
+% Fig 1: rating mean 5.90, left skew, peak near 6.3-6.5, colored by the five bands
+% (shares 21.0 / 24.8 / 34.0 / 17.4 / 2.8%); films per year rise sharply after 2000.
 
 \begin{figure}[htbp]
     \centering
     \begin{subfigure}[t]{0.495\textwidth}
         \centering
-        \includegraphics[width=\linewidth]{figures/rating_hist.pdf}
+        \includegraphics[width=\linewidth]{figures/rating_bands_hist.pdf}
     \end{subfigure}
     \hfill
     \begin{subfigure}[t]{0.495\textwidth}
         \centering
         \includegraphics[width=\linewidth]{figures/start_year_hist.pdf}
     \end{subfigure}
-    \caption{Distributions over the cleaned table of films. Left: IMDb average rating in bins of 0.2, with the overall mean (5.90) marked by the dashed line. Right: number of films released in each two-year bin from 1910 through 2026.}
+    \caption{\todo{4}}
+    % Left: one bar per displayed tenth, colored by band, dashed edges at 5, 6, 7, 8.
+    % Right: films per 2-year bin, 1910-2026.
     \label{fig:distributions}
 \end{figure}
 
+\subsection*{Rating bands}
+
+For one comparison, we group ratings into five bands: Poor is below 5 (21.0\%), Fair is 5 to below 6 (24.8\%), Good is 6 to below 7 (34.0\%), Very good is 7 to below 8 (17.4\%), and Excellent is 8 or higher (2.8\%). These broad groups make it possible to ask whether a model can identify a general rating level even when it misses the exact score. The groups are uneven in size, especially the small Excellent group, which makes that category harder to learn.
+
 \subsection*{Genres}
 
-\gap{Analysis of Figure~\ref{fig:genres}: which genres are common, which rate above or below the mean (Documentary and History high, Horror and Sci-Fi low), and how this lines up with the linear coefficients in Section~\ref{sec:learning}.}
+\todo{4}
+% Fig 3: left = films per genre (log), 100-film cutoff drops Talk-Show, Game-Show, Reality-TV.
+% Right = mean rating with each genre vs overall 5.90: Documentary, News, Talk-Show, History
+% high; Horror, Sci-Fi, Thriller low.
 
 \begin{figure}[htbp]
     \centering
@@ -109,28 +126,17 @@ The median film is from 2009, runs 95 minutes, and rates 6.1. The rating has sta
         \centering
         \includegraphics[width=\linewidth]{figures/genre_mean_rating.pdf}
     \end{subfigure}
-    \caption{Genres in the cleaned table. A film can carry up to three genres, so it counts toward each of them. Left: number of films with each genre, on a log scale; the dashed line marks the 100-film cutoff for a genre to enter the feature matrix. Right: mean rating of the films with each genre, against the overall mean of 5.90 (vertical line). Genres above the overall mean are blue, those below are orange.}
+    \caption{\todo{4}}
     \label{fig:genres}
-\end{figure}
-
-\subsection*{Rating bands over time}
-
-For one comparison, we group ratings into five bands: Poor is below 5 (21.0\%), Fair is 5 to below 6 (24.8\%), Good is 6 to below 7 (34.0\%), Very good is 7 to below 8 (17.4\%), and Excellent is 8 or higher (2.8\%). These broad groups make it possible to ask whether a model can identify a general rating level even when it misses the exact score. The groups are uneven in size, especially the small Excellent group, which makes that category harder to learn.
-
-\gap{Analysis of Figure~\ref{fig:decade_bands}: the share of Poor films grows from almost none before 1950 to about a quarter in the 2010s and 2020s. Possible reasons include survivorship (older films that still get 100 votes are the remembered ones) and the larger volume of recent releases. Connect this to the negative year coefficient.}
-
-\begin{figure}[htbp]
-    \centering
-    \includegraphics[width=\textwidth]{figures/decade_rating_bands.pdf}
-    \caption{Share of each decade's films in each rating band: Poor (under 5), Fair (5 to under 6), Good (6 to under 7), Very good (7 to under 8), and Excellent (8 or higher). The number above each bar is the number of films released in that decade (k = thousand). The 2020s cover only 2020 through 2026.}
-    \label{fig:decade_bands}
 \end{figure}
 
 %% Fourth Section
 \section{Learning Algorithms and In-depth Analysis}
 \label{sec:learning}
 
-\gap{Say why these models were chosen (the template asks for the reasoning behind the tools), for example linear models for interpretable coefficients and tree ensembles for nonlinear year and runtime effects and genre interactions.}
+\todo{6}
+% Why these models: linear/ridge/lasso for interpretable coefficients, trees for nonlinearity
+% and interactions, PCA for the 23 correlated genre indicators, ordinal/multinomial for bands.
 
 \subsection{Numeric rating}
 
@@ -138,30 +144,38 @@ For one comparison, we group ratings into five bands: Poor is below 5 (21.0\%), 
 \centering
 \footnotesize
 \setlength{\tabcolsep}{5pt}
-\begin{tabular}{@{}lrrr@{}}
+\begin{tabular}{@{}lrrrr@{}}
 \hline
-Model & RMSE & MAE & \(R^2\) \\
+ & \multicolumn{3}{c}{Full features} & Base \\
+Model & RMSE & MAE & \(R^2\) & RMSE \\
 \hline
-Training mean & 1.271 & 1.004 & 0.000 \\
-Linear, ridge, and lasso & 1.057 & 0.810 & 0.309 \\
-Random forest & 1.011 & 0.770 & 0.367 \\
-Gradient boosting & 1.009 & 0.768 & 0.370 \\
-PCA plus linear regression & 1.069 & 0.820 & 0.293 \\
+Training mean & 1.271 & 1.003 & 0.000 & 1.271 \\
+Linear, ridge, and lasso & 0.959 & 0.722 & 0.431 & 1.057 \\
+Random forest & 0.896 & 0.670 & 0.503 & 1.010 \\
+Gradient boosting & 0.893 & 0.668 & 0.506 & 1.008 \\
+PCA plus linear regression & 0.964 & 0.727 & 0.424 & 1.068 \\
 \hline
 \end{tabular}
-\caption{Test error for the numeric rating, in rating points.}
+\caption{Test error for the numeric rating, in rating points. \todo{5}}
+% Full = 40 columns from full_features.py; Base = year, runtime, genres only.
 \label{tab:regression}
 \end{table}
 
 Gradient boosting has the lowest test error in Table~\ref{tab:regression}, though its RMSE of 1.009 is nearly the same as the random forest's 1.011. RMSE is the typical prediction error with larger errors penalized more; MAE is the average absolute error. Both are measured in rating points, so the best model's MAE of 0.768 means its predictions miss by about 0.77 points on average. Its \(R^2\) of 0.370 means it accounts for about 37\% of the test-set variation around the mean. The remaining variation is not captured by these three inputs.
 
+\todo{5}
+% Paragraph above uses base numbers. Full: GB RMSE 0.893, RF 0.896, MAE 0.668, R^2 0.506.
+% Every model improves 0.10-0.11 RMSE with full features; linear = ridge = lasso to 3 decimals
+% (ridge alpha 100, lasso zeroes none); GB beats linear by 0.066 (0.049 on base).
+
 For interpretation, the linear model estimates the average association of each input with rating while holding the other inputs fixed. Relative to the model's reference values, the documentary indicator is associated with a 1.51-point higher rating, animation with 0.90 higher, horror with 0.79 lower, drama with 0.45 higher, and action with 0.34 lower. The linear estimate for each later release year is 0.010 points lower, and each additional runtime minute is 0.014 points higher. These are model associations, not causal effects. For example, the comedy estimate is only 0.006 points, with jackknife \(t=0.73\), which offers little evidence of a meaningful linear association in this sample.
 
 PCA is fit on the genre indicators only. The first component holds 19\% of that variance, and 14 components are needed to reach 90\%. Swapping the genre columns for those components raises the linear model's test RMSE from 1.057 to 1.069.
 
-\gap{Planned in the outline but not written: which splits or features the random forest relies on (feature importances), and linear-regression \(R^2\) with different feature subsets (for example year and runtime only, genres only).}
-
-\gap{Planned in the outline but not written: EBM results and feature importances, and how much the director, writer, and cast track records add over the base features (the ablation in \texttt{ebm.ipynb}). This is what answers the introduction's question about which directors and actors matter.}
+\todo{7}
+% Feature importance for the full model (which features matter): forward BIC order in
+% ols_selection.ipynb is director_score, Horror, Documentary, cast_score, Drama, runtime,
+% writer_score; standardized OLS coefficients are in the last table of that notebook.
 
 \subsection{Rating bands}
 
@@ -175,57 +189,60 @@ The bands above are the target. Quadratic weighted kappa charges a two-band miss
 \hline
 Model & Accuracy & Within 1 & MAE & Kappa & AUC \\
 \hline
-Always Good & 0.340 & 0.764 & 0.897 & 0.000 & 0.500 \\
-Multinomial logistic & 0.443 & 0.860 & 0.714 & 0.138 & 0.732 \\
-Cumulative ordinal logistic & 0.445 & 0.866 & 0.705 & 0.147 & 0.731 \\
-Gradient boosting classifier & 0.463 & 0.873 & 0.682 & 0.174 & 0.759 \\
-Boosting regressor, then binned & 0.438 & 0.902 & 0.668 & 0.157 & --- \\
+Always Good & 0.340 & 0.761 & 0.900 & 0.000 & 0.500 \\
+Multinomial logistic & 0.503 & 0.910 & 0.600 & 0.218 & 0.784 \\
+Cumulative ordinal logistic & 0.504 & 0.914 & 0.593 & 0.232 & 0.783 \\
+Gradient boosting classifier & 0.524 & 0.918 & 0.573 & 0.264 & 0.811 \\
+Boosting regressor, then binned & 0.501 & 0.932 & 0.573 & 0.227 & --- \\
 \hline
 \end{tabular}
 \caption{Test scores for the five bands. Kappa is quadratic weighted. MAE is the mean absolute difference in band index. AUC is the macro average of the one-versus-rest curves. The binned regressor has no class probabilities.}
+% Rows are now the full-feature fit (full_model_comparison.ipynb).
 \label{tab:ordinal}
 \end{table}
 
 The boosting classifier has the highest quadratic weighted kappa, 0.174. Kappa summarizes agreement while penalizing errors more when predicted bands are farther from the true band; 0 indicates agreement no better than the class-frequency baseline, and 1 is perfect agreement. Exact-band accuracy rises from 0.340 for always guessing Good to 0.463, and 87.3\% of test films are placed in the correct band or a neighboring band. The regressor converted to bands has the lowest mean band error (0.668), but the classifier is slightly better on exact-band accuracy and kappa. Overall, the features provide some signal for broad rating levels, but agreement remains modest.
 
-\begin{figure}[ht]
-    \centering
-    \includegraphics[width=0.72\linewidth]{figures/ordinal_roc.pdf}
-    \caption{One-versus-rest ROC curves for the gradient boosting classifier on the test films. Each curve scores one band against the other four. The dashed line is chance. Poor has AUC 0.826 and Excellent 0.836. Fair has 0.668 and Good 0.680. IMDb non-commercial datasets, 28 November 2026, films with at least 100 votes.}
-    \label{fig:ordinal-roc}
-\end{figure}
+\todo{5}
+% Paragraph above uses base numbers. Full: GB classifier kappa 0.264, accuracy 0.524,
+% within-one 91.8%; binned regressor band MAE 0.573 (ties the classifier), within-one 93.2%.
+% Base on same data: accuracy 0.463, kappa 0.179.
 
 In the row-normalized confusion matrix for that classifier, 57\% of Poor films are labeled Poor. Of Excellent films, 4\% are labeled Excellent, 46\% Very good, and 39\% Good. Fair and Very good are both pulled into Good.
 
-\gap{The confusion matrix described above is not shown. The figure file \texttt{ordinal\_confusion.pdf} is already in the figures folder if there is room for it.}
+\todo{5}
+% Full-feature confusion: Poor 64% correct, Good 66%; Fair -> Fair 35% / Good 41%;
+% Very good -> Very good 43% / Good 48%; Excellent -> Excellent 12%, Very good 51%, Good 26%.
+% ROC figure cut: give the one-vs-rest AUCs (full features) in a sentence instead:
+% Poor 0.885, Fair 0.727, Good 0.734, Very good 0.832, Excellent 0.877.
 
-\gap{The outline says to argue ``why multiclass is better suited for this task'', but the results are mixed: the binned regressor has the lowest band MAE and the best within-one rate, and the 91-class tenth classifier loses to a constant guess. Decide what the paper claims here.}
+\subsection{Why five bands}
 
-\subsection{Tenths}
-
-The stored rating is already one decimal, so a bin width of 0.1 is one class per displayed rating, 91 values. Rounding the boosting regressor to the nearest tenth matches that tenth for 4.4\% of test films, against 3.8\% for always predicting the most common tenth. Mean absolute error is 0.77 points for the rounded regressor, 0.82 for multinomial logistic, and 1.13 for a gradient boosting classifier trained on the 91 tenths. The modal tenth has error 1.02, so the 91-class classifier loses to a constant guess. Its training loss treats a miss from 6.2 to 7.5 the same as a miss from 6.2 to 6.3. Kappa for the rounded regressor is 0.54. A one-point miss is 10 steps on a 90-step scale, so 0.54 and 0.174 are different resolutions. Cutting those rounded predictions back into the five bands matches the last row of Table~\ref{tab:ordinal}.
+\todo{6}
+% Fig class_width_accuracy: gain over most-common-class guess (percentage points), full features:
+% width 0.1: 5.2% vs 3.6% (+1.5); 0.75: +11.1; 1.0: 44.8% vs 34.0% (+10.9); 3.0: +4.1.
+% Five fixed bands: 50.1% vs 34.0% (+16.1). Equal-count quintile bands (4.9, 5.8, 6.4, 7.0):
+% 40.8% vs 20.3% (+20.5). One-vs-rest: Poor and Excellent best separated (AUC 0.885, 0.877).
+% Model's typical error (test RMSE) is 0.89.
 
 \begin{figure}[ht]
     \centering
-    \includegraphics[width=0.68\linewidth]{figures/tenth_confusion.pdf}
-    \caption{Share of test films at each true tenth predicted at each tenth, for the boosting regressor rounded to the nearest tenth. The dashed line is an exact match. A true tenth with fewer than 30 test films is left blank. IMDb non-commercial datasets, 28 November 2026.}
-    \label{fig:tenth-confusion}
+    \includegraphics[width=0.85\linewidth]{figures/class_width_accuracy.pdf}
+    \caption{\todo{6}}
+    \label{fig:class-width}
 \end{figure}
-
-The blank rows in Figure~\ref{fig:tenth-confusion} are tenths with fewer than 30 test films: 1.0 through 2.2, and 8.8 through 10.0. A single film at 9.8 would otherwise paint the whole row. On the rows that are drawn, predictions lie near the diagonal and move toward the middle. Films near 3 are predicted nearer 5, and films near 8 nearer 6 or 7.
 
 %% Fifth Section
 \section{Ethical Implications and Conclusions}
 
 We built a prediction task from IMDb's non-commercial title and rating files: use release year, runtime, and genre to estimate the average rating for films with at least 100 votes. We compared regression models for the numeric rating and classifiers for five rating bands, using one held-out test set for all comparisons. Gradient boosting performed best on numeric RMSE, but its error was still about one rating point. It explained around 37\% of rating variation. For five broad bands it did better than always guessing the most common band, although many predictions were still off by one band. For exact tenths, performance was only slightly above the most-common-tenth guess. The features therefore help estimate broad tendencies, but they do not determine a film's rating.
 
-The outcome is an average of votes from people who chose to rate each film, not an objective measure of quality or a forecast of what every viewer will think. Predictions also tend to pull unusual ratings toward the middle, and the 100-vote cutoff leaves out films with little existing audience activity. Using such predictions to influence future voters could anchor their opinions. The IMDb dumps are for personal, non-commercial use and are not redistributed with this paper \cite{imdb_datasets}.
+The outcome is an average of votes from people who chose to rate each film, not an objective measure of quality or a forecast of what every viewer will think. Predictions also tend to pull unusual ratings toward the middle, and the 100-vote cutoff leaves out films with little existing audience activity. Using such predictions to influence future voters could anchor their opinions. The IMDb dumps are for personal, non-commercial use and are not redistributed with this paper~\cite{imdb_datasets}.
 
-\gap{The template asks for more on ethics: privacy (the people features use real names and birth years), misuse by studios when deciding what to fund (the introduction pitches this use), a feedback loop where predicted-low genres get fewer chances, and what could be done to prevent these.}
-
-\gap{Close the loop on the research question: answer ``what makes a great movie?'' in a sentence or two, and add future work (for example, people features, plot text, or what you could try next semester).}
-
-\gap{Length: the text must end by page 5. Check the page count of this combined draft and cut accordingly.}
+\todo{8}
+% Ethics still missing: privacy (people features use real names and birth years), studios
+% using scores to fund or cut projects, feedback loop against low-scoring genres or people,
+% mitigation. Conclusion: answer "what makes a great movie?" and future work.
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %% Bibliography below
