@@ -1,25 +1,25 @@
-"""The shared full feature set: base features plus people, title, and curvature terms.
+"""The shared full feature set: base features plus director, writer, and cast track records.
 
-Every full-feature model (OLS selection, model comparison, the paper's tables)
-builds its columns here so they all use the same 40 columns on the same split.
+Every full-feature model (OLS selection, model comparison, out-of-bag importance,
+the paper's tables) builds its columns here so they all use the same 31 columns
+on the same split.
 
 Groups, in the order `ols_selection.ipynb` tests them:
 
     Year, Runtime, Genres                  base features from `imdb_data.feature_matrix`
-    Curvature                              squared, centered year and runtime
-    Director / Writer / Cast track record  out-of-fold shrunk mean ratings
-    Director career                        age (+ missing flag), prior films, wrote, writers
-    Cast size, Title                       principal cast count, retitled flag
+    Director / Writer / Cast track record  shrunk mean rating of earlier films, plus film count
 
 Every feature uses only information available before the film's release.
 Track records use training ratings only, and only from each person's films
 released in strictly earlier years (`people_features.prior_track_record`).
-The career features count earlier films and use birth year; cast size, writer
-count, and the retitled flag are credits and titles fixed at release. Ratings
-come from the current snapshot, so an earlier film's rating is today's
+Ratings come from the current snapshot, so an earlier film's rating is today's
 average, not the one on the later film's release date.
-`director_age` is filled with the training mean where the birth year is unknown,
-and `director_age_missing` flags those films.
+
+Dropped on 9 Dec 2026 (kept out so every feature is clearly about the film or
+its makers and known at release): squared year and runtime, director career
+(age, age-missing flag, prior films, director wrote, writer count), cast size
+(tracks how completely IMDb lists credits), and the retitled flag (mostly marks
+foreign films that later found international distribution).
 """
 
 from __future__ import annotations
@@ -58,14 +58,9 @@ def groups(genre_cols) -> dict[str, list[str]]:
         "Year": ["startYear"],
         "Runtime": ["runtimeMinutes"],
         "Genres": list(genre_cols),
-        "Curvature": ["startYear²", "runtimeMinutes²"],
         "Director track record": ["director_score", "director_films"],
         "Writer track record": ["writer_score", "writer_films"],
         "Cast track record": ["cast_score", "cast_films"],
-        "Director career": ["director_age", "director_age_missing", "director_prior_films",
-                            "director_wrote", "n_writers"],
-        "Cast size": ["n_cast"],
-        "Title": ["retitled"],
     }
 
 
@@ -74,15 +69,12 @@ def build(movies: pd.DataFrame, X_train: pd.DataFrame, X_test: pd.DataFrame):
 
     Returns F_train, F_test (indexed like X_train, X_test, columns in group
     order) and the dict of groups to column names. Reading the people dumps
-    takes a few minutes.
+    takes about a minute.
     """
     download(PEOPLE_DUMPS)
     directors = pf.read_crew(movies["tconst"], "directors")
     writers = pf.read_crew(movies["tconst"], "writers")
-    principal_cast = pf.read_principal_cast(movies["tconst"])
     cast = pf.read_cast(movies["tconst"])
-    people = pf.read_people(set(directors["nconst"]))
-    original_title = pf.read_original_titles(movies["tconst"])
 
     rating = movies.set_index("tconst")["averageRating"]
     ids = movies["tconst"]
@@ -96,27 +88,11 @@ def build(movies: pd.DataFrame, X_train: pd.DataFrame, X_test: pd.DataFrame):
                                        shrink=SHRINK)
         train_parts.append(scores.loc[train_ids])
         test_parts.append(scores.loc[test_ids])
-    no_ratings = pd.concat(
-        [pf.career_features(movies, directors, writers, people["birthYear"]),
-         pf.cast_size(movies, principal_cast),
-         pf.title_features(movies, original_title)],
-        axis=1,
-    )
-    train_parts.append(no_ratings.loc[train_ids])
-    test_parts.append(no_ratings.loc[test_ids])
 
     F_train = pd.concat(
         [X_train, pd.concat(train_parts, axis=1).loc[train_ids].set_axis(X_train.index)], axis=1)
     F_test = pd.concat(
         [X_test, pd.concat(test_parts, axis=1).loc[test_ids].set_axis(X_test.index)], axis=1)
-
-    age_mean = F_train["director_age"].mean()
-    year_mean, runtime_mean = X_train["startYear"].mean(), X_train["runtimeMinutes"].mean()
-    for F in (F_train, F_test):
-        F["director_age_missing"] = F["director_age"].isna().astype(int)
-        F["director_age"] = F["director_age"].fillna(age_mean)
-        F["startYear²"] = (F["startYear"] - year_mean) ** 2
-        F["runtimeMinutes²"] = (F["runtimeMinutes"] - runtime_mean) ** 2
 
     genre_cols = [c for c in X_train.columns if c not in NUMERIC]
     group_map = groups(genre_cols)
