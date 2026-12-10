@@ -24,7 +24,7 @@
 \date{\today}
 
 \begin{abstract}
-We test whether release year, runtime, genre, and filmmaker and cast track records predict IMDb ratings. On 145,690 films with at least 100 votes, gradient boosting reaches a test RMSE of 0.904, versus 1.271 for the mean-rating baseline, and explains 49\% of rating variation. A separate year-runtime-genre analysis finds that exact-tenth predictions barely beat the most-common-tenth guess. The target is IMDb's weighted user rating, not film quality or causal effects~\cite{imdb_ratings}.
+We test whether release year, runtime, genre, and filmmaker and cast track records predict IMDb ratings. On 145,690 films with at least 100 votes, gradient boosting reaches a test RMSE of 0.904, versus 1.271 for the mean-rating baseline, and explains 49\% of rating variation. For five rating bands, it reaches 52\% accuracy versus 34\% for always guessing the most common band. Genre is the most important feature group, followed by the cast, director, and writer track records. The target is IMDb's weighted user rating, not film quality or causal effects~\cite{imdb_ratings}.
 \end{abstract}
 
 \maketitle
@@ -34,9 +34,9 @@ We test whether release year, runtime, genre, and filmmaker and cast track recor
 
 Prior work predicts movie success and revenue~\cite{ankit2020movie,udandarao2024revenue}, estimates ratings~\cite{siddique2024rating}, and recommends films~\cite{10531374}. We predict IMDb's weighted user rating from pre-release information; it reflects voter opinions, not objective film quality~\cite{imdb_ratings}.
 
-Our main comparison uses year, runtime, genre indicators, and director, writer, and top-cast track records to predict held-out ratings and assess predictive contribution. The separate exact-tenth analysis uses only year, runtime, and genres, matching the original simpler models. Feature importance is predictive, not causal.
+Our main comparison uses year, runtime, genre indicators, and director, writer, and top-cast track records to predict held-out ratings and assess predictive contribution. Feature importance is predictive, not causal.
 
-IMDb's non-commercial data provide broad title metadata and user ratings, which can change as people vote and represent only self-selected raters~\cite{imdb_datasets}. The data lack plot, budget, and marketing information.
+IMDb's non-commercial data provide broad title metadata and user ratings, which can change as people vote and represent only self-selected raters \cite{imdb_datasets}. The data lack plot, budget, and marketing information.
 
 
 %% Second Section
@@ -44,8 +44,7 @@ IMDb's non-commercial data provide broad title metadata and user ratings, which 
 
 We joined IMDb title and rating files by ID, retaining non-adult movies from 1910--2026 with a 40--300 minute runtime, at least one genre, a rating, and 100 or more votes. This leaves 145,690 films (mean rating 5.90). The vote threshold excludes newer and less-seen films; vote count is a filter, not a predictor.
 
-The main 31-column set contains year, runtime, 23 genre indicators, and six people track-record features; films may have multiple genres. We dropped Talk-Show, Game-Show, and Reality-TV (each under 100 films). The tenth analysis uses only year, runtime, and genres.
-
+The main 31-column set contains year, runtime, 23 genre indicators, and six people track-record features; films may have multiple genres. We dropped Talk-Show, Game-Show, and Reality-TV (each under 100 films).
 People's track records use only training films released earlier than the target film. We shrink each rating history toward the training mean (equivalent to five average-rated films); for each role, features are the credited people's mean score and the largest prior film count. Thus the target and test ratings cannot leak into features. Earlier films' current ratings may, however, differ from their ratings at the time.
 
 We used a random 80/20 split (seed 42): 116,552 training and 29,138 test films. All models share this test set. We excluded squared year/runtime, director age/experience, cast size, and retitled status because trees capture nonlinearities and the other variables overlap with track records or are inconsistently documented. Removing all track-record groups increased BIC by 18,917.
@@ -56,8 +55,6 @@ We used a random 80/20 split (seed 42): 116,552 training and 29,138 test films. 
 The median film is from 2009, runs 95 minutes, and rates 6.1. Ratings have standard deviation 1.27 and correlate \(-0.13\) with year and 0.21 with runtime; the 1st and 99th percentiles are 2.5 and 8.4.
 
 Figures~\ref{fig:distributions}--\ref{fig:decade_bands} summarize the rating and release-year distributions, genre averages, and rating bands over time.
-
-\subsection*{Ratings and release years}
 
 \begin{figure}[htbp]
     \centering
@@ -76,7 +73,7 @@ Figures~\ref{fig:distributions}--\ref{fig:decade_bands} summarize the rating and
 
 \subsection*{Rating bands}
 
-For band classification, ratings are Poor (<5; 21.0\%), Fair (5--<6; 24.8\%), Good (6--<7; 34.0\%), Very good (7--<8; 17.4\%), and Excellent (8+; 2.8\%). The uneven classes, especially Excellent, affect classification difficulty.
+For band classification, ratings are Poor (\(<5\); 21.0\%), Fair (5 to \(<6\); 24.8\%), Good (6 to \(<7\); 34.0\%), Very good (7 to \(<8\); 17.4\%), and Excellent (\(\geq 8\); 2.8\%). The uneven classes, especially Excellent, affect classification difficulty.
 
 \subsection*{Genres}
 
@@ -97,12 +94,10 @@ For band classification, ratings are Poor (<5; 21.0\%), Fair (5--<6; 24.8\%), Go
 
 Documentaries have the highest mean rating and Horror the lowest among these genres. Genre may therefore be a useful predictor, which we assess below.
 
-\subsection*{Rating bands over time}
-
 \begin{figure}[htbp]
     \centering
-    \includegraphics[width=0.8\textwidth]{figures/decade_rating_bands.pdf}
-    \caption{Share of each decade's films in each rating band: Poor (under 5), Fair (5 to under 6), Good (6 to under 7), Very good (7 to under 8), and Excellent (8 or higher). The number above each bar is the number of films released in that decade (k = thousand). The 2020s cover only 2020 through 2026.}
+    \includegraphics{figures/decade_rating_bands.pdf}
+    \caption{Share of each decade's films in each rating band; numbers above the bars are film counts. The 2020s cover 2020--2026.}
     \label{fig:decade_bands}
 \end{figure}
 
@@ -110,7 +105,7 @@ Documentaries have the highest mean rating and Horror the lowest among these gen
 \section{Learning Algorithms and In-depth Analysis}
 \label{sec:learning}
 
-We compare numeric-rating regression with five-band classification. Linear models aid interpretation; tree models capture nonlinear patterns.
+We compare numeric-rating regression with five-band classification. Linear models aid interpretation; tree models capture nonlinear patterns. Ridge and lasso matched ordinary least squares to three decimals, and lasso kept every feature, so Table~\ref{tab:results} reports only the unregularized linear model. We did not use naive Bayes because it assumes features are independent within each class, while genres often occur together and the three track records are correlated.
 
 \begin{table}[ht]
 \centering
@@ -137,7 +132,7 @@ Boosting, binned & --- & --- & --- & 0.495 & 0.929 & 0.583 & 0.216 & --- \\
 
 \subsection{How well can ratings be predicted?}
 
-Table~\ref{tab:results} summarizes held-out performance. Gradient boosting has the lowest test RMSE (0.904), nearly tied with the forest (0.907). Its MAE is 0.677 rating points and its \(R^2=0.494\), so the model explains about half the test-set variation.
+Table~\ref{tab:results} summarizes held-out performance. Gradient boosting has the lowest test RMSE (0.904), nearly tied with the forest (0.907). Its MAE is 0.677 rating points and its \(R^2=0.494\), so the model explains about half the test-set variation. Boosting beats linear regression by 0.068 RMSE with the track records but by only 0.049 without them, which suggests the trees use the track records nonlinearly and in combination with genre in ways a linear model cannot.
 
 PCA on genre indicators needs 14 components to explain 90\% of their variance. Replacing genres with these components slightly raises linear-model RMSE (0.972 to 0.977).
 
@@ -146,49 +141,29 @@ For band predictions, quadratic weighted kappa penalizes larger misses more and 
 The boosting classifier leads on exact-band accuracy (0.519) and weighted kappa (0.257); 91.3\% of films are classified within one band. Binned regression has a higher within-one rate (92.9\%), while mean band errors are nearly tied (0.583 vs. 0.582). These features provide some broad-level signal, but agreement is modest.
 
 The classifier labels 64\% of Poor films correctly. Only 10\% of Excellent films are correctly labeled; most are predicted Very good (51\%) or Good (30\%). Fair and Very good are also often labeled Good.
-
-Multiclass models are not uniformly better: the five-band classifier leads when exact categories matter, while binned regression more often lands within one band. At the tenth scale, classification loses to a constant guess, making regression more useful.
-
 \subsection{Which features matter?}
 
 Controlling for other features, the linear model estimates +1.28 for documentary, +0.63 animation, \(-0.62\) horror, +0.33 drama, and \(-0.24\) action. Year and runtime estimates are \(-0.005\) and +0.009 per unit; these are associations, not effects (fantasy: \(-0.017\), jackknife \(t=-1.10\)).
 
 \begin{figure}[!htbp]
     \centering
-    \includegraphics[width=0.6\linewidth]{figures/rf_oob_importance.pdf}
-    \caption{Increase in random-forest out-of-bag error after shuffling each feature group; larger increases indicate greater predictive importance.}
+    \includegraphics{figures/rf_oob_importance.pdf}
+    \caption{Increase in the rating forest's out-of-bag error after shuffling each feature group; larger increases indicate greater predictive importance.}
     \label{fig:oob-importance}
 \end{figure}
 Figure~\ref{fig:oob-importance} shows genre has the largest group importance, followed by cast track records; year and runtime rank lowest. Because genre combines 23 indicators, its total is not directly comparable to a single feature.
 
-\subsection{Tenths}
-
-Figure~\ref{fig:confusion-panels} compares the original year-runtime-genre models. Rounded regression barely beats the most-common guess across 91 tenths; the 91-class model does worse.
-
-\begin{figure}[htbp]
-    \centering
-    \begin{subfigure}[t]{0.49\textwidth}
-        \centering
-        \includegraphics[width=\linewidth]{figures/ordinal_confusion.pdf}
-        \caption{Five rating bands.}
-        \label{fig:ordinal-confusion}
-    \end{subfigure}
-    \hfill
-    \begin{subfigure}[t]{0.49\textwidth}
-        \centering
-        \includegraphics[width=\linewidth]{figures/tenth_confusion.pdf}
-        \caption{Displayed tenths.}
-        \label{fig:tenth-confusion}
-    \end{subfigure}
-    \caption{Held-out confusion matrices from the original year-runtime-genre analysis. Left: five rating bands; right: displayed tenths predicted by rounded regression. Diagonal cells are exact matches; tenths with fewer than 30 cases are omitted.}
-    \label{fig:confusion-panels}
-\end{figure}
 
 %% Fifth Section
 \section{Ethical Implications and Conclusions}
 
 
-Uneven band accuracy could bias recommendations: because the model identifies Poor films more reliably than Excellent ones, it may underrecommend highly rated films. Repeated exposure could also shape viewing, revenue, popularity, and ultimately which films are produced or promoted.
+Using release year, runtime, genre, and director, writer, and cast track records, gradient boosting predicted IMDb's weighted rating for films with at least 100 votes with an error of about 0.90 rating points (RMSE 0.904, versus 1.271 for the baseline) and explained about 49\% of rating variation. For five broad bands it did better than always guessing the most common band (52\% accuracy versus 34\%), although many predictions were still off by one band. Genre was the most important feature group, followed by the cast, director, and writer track records, while runtime and year mattered least; these rankings describe predictive value, not causes. The features therefore help estimate broad tendencies, but they do not determine a film's rating.
+
+The track records score real, named directors, writers, and actors from their past films, so a published model would effectively rank individuals. The data are public, but rating people this way goes beyond the purpose the votes were collected for. Studios or funders could misuse such scores to pass over newcomers or creators whose earlier films rated poorly; newcomers receive the training mean, so they are judged by a default rather than their own work. Uneven band accuracy could also bias recommendations: because the model identifies Poor films more reliably than Excellent ones, it may underrecommend highly rated films. Repeated exposure could shape viewing, revenue, popularity, and ultimately which films are produced or promoted, and showing predictions to voters could anchor their opinions.
+
+The target is a weighted average of votes from people who chose to rate each film, not an objective measure of quality or a forecast of what every viewer will think. Predictions also pull unusual ratings toward the middle, and the 100-vote cutoff leaves out films with little existing audience activity. The IMDb dumps are for personal, non-commercial use and are not redistributed with this paper~\cite{imdb_datasets}.
+
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %% Bibliography below
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
