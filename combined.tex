@@ -24,7 +24,7 @@
 \date{\today}
 
 \begin{abstract}
-We test how well release year, runtime, and genre can predict a feature film's IMDb average rating. Using IMDb's 28 November 2026 non-commercial dataset, we keep 145,690 films with at least 100 votes and compare several models on the same held-out test set of 29,132 films. Gradient boosting has a root mean squared error of 1.01 rating points, compared with 1.27 for a model that always predicts the training-set mean. The three features explain about 37\% of the rating variation in this test set. They are much less useful for predicting an exact displayed tenth: the model is correct 4.4\% of the time, versus 3.8\% for always guessing the most common tenth. These results measure prediction of IMDb voters' averages, not a film's quality or any causal effect of its features.
+We compare models that use release year, runtime, genre, and director, writer, and cast track records to predict a feature film's IMDb rating. Using IMDb's 28 November 2026 non-commercial dataset, we keep 145,690 films with at least 100 votes and test on a held-out set of 29,138 films. Gradient boosting has a root mean squared error of 0.904 rating points, compared with 1.271 for a model that always predicts the training-set mean; the full feature set explains about 49\% of test-set rating variation. In a separate analysis using year, runtime, and genre, matching an exact displayed tenth is only slightly more common than always guessing the most common tenth. These results predict IMDb's weighted user rating, not a film's quality or any causal effect of its features~\cite{imdb_ratings}.
 \end{abstract}
 
 \maketitle
@@ -34,9 +34,9 @@ We test how well release year, runtime, and genre can predict a feature film's I
 
 One of America's favorite pastimes is watching movies. New movies come out every week, and no one has time to watch them all. It is useful to know which movies are most worth our time, without missing good movies that are less popular or less well known. Prior work has used machine learning to predict a movie's success and box office revenue \cite{ankit2020movie,udandarao2024revenue}, and supervised learning has also been used to predict movie ratings \cite{siddique2024rating}. Other work has built recommendation systems, similar to those used by Netflix and other streaming services, that use machine learning to recommend movies to individual users \cite{10531374}. We plan to use information only avalible to us prior to release in the IMDB dataset.
 
-Our project asks two questions. First, how accurately can we predict a feature film's IMDb average rating using only information available before its release? Second, which features matter most for that prediction? Because the analysis is predictive, "matters most" means most useful for prediction, not a cause of higher or lower ratings.
+Our project asks two questions. First, how accurately can we predict a feature film's IMDb rating using information available before its release? Second, which features matter most for that prediction? Because the analysis is predictive, "matters most" means most useful for prediction, not a cause of higher or lower ratings.
 
-IMDb ratings have flaws of their own, since taste in movies is subjective and the same movie can draw very different opinions from different people. Even when most people think a movie is good, a minority will disagree with its rating. Machine learning also assumes that the past predicts the future, but genres and movie preferences shift over time, which can lead to recency bias. However, this dataset \cite{imdb_datasets} is useful because it reflects the general population: anyone can vote, so the rating is not a score only for critics or extreme movie buffs. The dataset also contains over 100,000 films, with their corresponding year, runtime, genre, and cast information. The data does not include plot, budget, or marketing information. That makes the task narrower than predicting a film's eventual reception with every available signal.
+IMDb ratings have flaws of their own, since taste in movies is subjective and the same movie can draw very different opinions from different people. Even when most people think a movie is good, a minority will disagree with its rating. Machine learning also assumes that the past predicts the future, but genres and movie preferences shift over time, which can lead to recency bias. The dataset~\cite{imdb_datasets} summarizes ratings submitted by registered IMDb users, rather than scores assigned only by professional critics~\cite{imdb_ratings}. It contains over 100,000 films, with corresponding year, runtime, genre, and cast information. The data does not include plot, budget, or marketing information, so the task is narrower than predicting a film's eventual reception with every available signal.
 
 We expect directors and actors to play a role in the quality of a movie, since people often go to see movies that star their favorite actors or directors. We will use predictive models such as Random Forests, Linear/Logistic Regression and Gradient Boosting to answer our research questions.
 
@@ -85,18 +85,27 @@ For one comparison, we group ratings into five bands: Poor is below 5 (21.0\%), 
     \centering
     \begin{subfigure}[t]{0.495\textwidth}
         \centering
-        \includegraphics[width=\linewidth]{figures/genre_counts.pdf}
+        \includegraphics[width=0.8\linewidth]{figures/genre_counts.pdf}
     \end{subfigure}
     \hfill
     \begin{subfigure}[t]{0.495\textwidth}
         \centering
-        \includegraphics[width=\linewidth]{figures/genre_mean_rating.pdf}
+        \includegraphics[width=0.8\linewidth]{figures/genre_mean_rating.pdf}
     \end{subfigure}
     \caption{Fig 2: top 10 genres by film count only (Drama 76k, Comedy 45k, then Romance ... Mystery). Right = mean rating of those genres vs overall 5.90: Documentary (7.0) far above; Drama, Romance slightly above; Horror (4.7), Thriller, Action, Mystery below.}
     \label{fig:genres}
 \end{figure}
 
 From the data we already see a correlation between Documentaries as being highly rated on average despite there being a high number of these films made. Also signigicantly we see that Horror Movies do worst on average compare to any other genre. We expect that these genres will play a strong role in the machine learning methods we will implement in the next section and be an important predictor for IMDB ratings.
+
+\subsection*{Rating bands over time}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.8\textwidth]{figures/decade_rating_bands.pdf}
+    \caption{Share of each decade's films in each rating band: Poor (under 5), Fair (5 to under 6), Good (6 to under 7), Very good (7 to under 8), and Excellent (8 or higher). The number above each bar is the number of films released in that decade (k = thousand). The 2020s cover only 2020 through 2026.}
+    \label{fig:decade_bands}
+\end{figure}
 
 %% Fourth Section
 \section{Learning Algorithms and In-depth Analysis}
@@ -152,12 +161,38 @@ With the use of Random Forrest we get the Out of Bag (OoB) error that forest. Th
     \label{fig:oob-importance}
 \end{figure}
 While the figure shows that Genre is the most important factor, it is important to not that there are 23 genres combined to get this feature while director\_score, is a single feature. So each genre importance is actually less than an indiviual director score but overall it has a big impact since it contains 23 seperate genres. Importantly we see that Year, and title are some of the least important factors.
+
+\subsection{Tenths}
+
+In the original year-runtime-genre analysis, the stored rating's one-decimal precision creates 91 possible tenth values. Rounding the regressor to the nearest tenth matches the displayed tenth for 4.4\% of test films, compared with 3.8\% for always predicting the most common tenth. The rounded regressor has a mean absolute error of 0.77 rating points. A gradient boosting classifier trained directly on the 91 tenths performs worse than a constant guess: its mean absolute error is 1.13, compared with 1.02 for the most common tenth. The models are better at predicting broad rating bands than an exact displayed tenth.
+
+Figure~\ref{fig:confusion-panels} places the original five-band confusion matrix beside the original tenth-by-tenth matrix, both from the year-runtime-genre analysis. The left panel shows that unusual bands are drawn toward the center; the right panel shows the same pattern at finer resolution.
+
+\begin{figure}[htbp]
+    \centering
+    \begin{subfigure}[t]{0.49\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{figures/ordinal_confusion.pdf}
+        \caption{Five rating bands.}
+        \label{fig:ordinal-confusion}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[t]{0.49\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{figures/tenth_confusion.pdf}
+        \caption{Displayed tenths.}
+        \label{fig:tenth-confusion}
+    \end{subfigure}
+    \caption{Confusion matrices from the original year-runtime-genre models on held-out films. Left: row-normalized share of films in each true band predicted in each band. Right: share of films at each true displayed tenth predicted at each tenth by the regressor rounded to the nearest tenth. The diagonal marks exact matches; true tenths with fewer than 30 test films are left blank.}
+    \label{fig:confusion-panels}
+\end{figure}
+
 %% Fifth Section
 \section{Ethical Implications and Conclusions}
 
-We built a prediction task from IMDb's non-commercial title and rating files: use release year, runtime, and genre to estimate the average rating for films with at least 100 votes. We compared regression models for the numeric rating and classifiers for five rating bands, using one held-out test set for all comparisons. Gradient boosting performed best on numeric RMSE, but its error was still about one rating point. It explained around 37\% of rating variation. For five broad bands it did better than always guessing the most common band, although many predictions were still off by one band. For exact tenths, performance was only slightly above the most-common-tenth guess. The features therefore help estimate broad tendencies, but they do not determine a film's rating.
+We built a prediction task from IMDb's non-commercial title and rating files, using basic title information and people track records to estimate the weighted rating for films with at least 100 votes. We compared regression models for the numeric rating and classifiers for five rating bands, using one held-out test set for all comparisons. Gradient boosting performed best on numeric RMSE, with an error of about 0.90 rating points, and the full feature set explained about 49\% of test-set rating variation. In the separate year-runtime-genre analysis, exact-tenth performance was only slightly above the most-common-tenth guess. The features help estimate broad tendencies, but they do not determine a film's rating.
 
-The outcome is an average of votes from people who chose to rate each film, not an objective measure of quality or a forecast of what every viewer will think. Predictions also tend to pull unusual ratings toward the middle, and the 100-vote cutoff leaves out films with little existing audience activity. Using such predictions to influence future voters could anchor their opinions. The IMDb dumps are for personal, non-commercial use and are not redistributed with this paper~\cite{imdb_datasets}.
+The target is IMDb's published weighted rating of user-submitted votes, not an objective measure of quality or a forecast of what every viewer will think~\cite{imdb_ratings}. Predictions also tend to pull unusual ratings toward the middle, and the 100-vote cutoff leaves out films with little existing audience activity. Using such predictions to influence future voters could anchor their opinions. The IMDb dumps are for personal, non-commercial use and are not redistributed with this paper~\cite{imdb_datasets}.
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %% Bibliography below
